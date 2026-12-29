@@ -3,6 +3,7 @@ import { nanoid } from "nanoid";
 import { storage } from "@/lib/storage-factory";
 import { animeMutationErrorResponse } from "@/lib/anime-api-error";
 import { parseAnimeCreateInput } from "@/lib/anime/validation";
+import { mirrorCoverToR2 } from "@/lib/covers/mirror";
 import { errorResponse, readJsonBody } from "@/lib/http/response";
 import { sameOriginError } from "@/lib/http/security";
 
@@ -35,9 +36,15 @@ export async function POST(request: Request) {
   }
 
   try {
+    const cover = input.data.cover
+      ? await mirrorCoverToR2(input.data.cover, {
+          bangumiId: input.data.bangumiId,
+        })
+      : "";
     const anime = {
       id: nanoid(12),
       ...input.data,
+      cover,
       createdAt: new Date().toISOString(),
     };
 

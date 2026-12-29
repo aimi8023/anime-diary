@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { storage } from "@/lib/storage-factory";
 import { animeMutationErrorResponse } from "@/lib/anime-api-error";
 import { parseAnimeUpdateInput } from "@/lib/anime/validation";
+import { mirrorCoverToR2 } from "@/lib/covers/mirror";
 import { errorResponse, readJsonBody } from "@/lib/http/response";
 import { sameOriginError } from "@/lib/http/security";
 
@@ -26,7 +27,16 @@ export async function PUT(
 
   try {
     const { id } = await params;
-    await storage.update(id, input.data);
+    const updateData =
+      typeof input.data.cover === "string" && input.data.cover.length > 0
+        ? {
+            ...input.data,
+            cover: await mirrorCoverToR2(input.data.cover, {
+              bangumiId: input.data.bangumiId,
+            }),
+          }
+        : input.data;
+    await storage.update(id, updateData);
     return NextResponse.json({ success: true });
   } catch (error) {
     return animeMutationErrorResponse(error, "更新");
