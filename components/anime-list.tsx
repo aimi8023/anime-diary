@@ -2,8 +2,10 @@
 
 import type { Anime } from "@/lib/types";
 import CoverImage from "@/components/cover-image";
+import { resolveAnimeFormat } from "@/lib/anime/format";
 import { formatSeasonLabel } from "@/lib/season-label";
 import { archiveMarkLabel, toDisplayMarks } from "@/lib/anime/marks";
+import { getMarkTone } from "@/components/archive/visual-tone";
 
 interface AnimeListProps {
   animeList: Anime[];
@@ -67,6 +69,11 @@ export default function AnimeList({
               <span className="font-semibold text-[var(--accent-strong)]">
                 {formatSeasonLabel(anime.season)}
               </span>
+              {resolveAnimeFormat(anime.format) === "movie" && (
+                <span className="rounded-full border border-[rgba(102,80,176,0.3)] bg-[var(--lilac-soft)] px-2 py-0.5 font-bold text-[var(--lilac)]">
+                  剧场版
+                </span>
+              )}
               {anime.episodes > 0 && <span>{anime.episodes}话</span>}
               {anime.series && (
                 <span
@@ -85,15 +92,34 @@ export default function AnimeList({
               >
                 {anime.rating > 0 ? `★ ${anime.rating}` : "未评分"}
               </span>
-              {toDisplayMarks(anime.marks).map((mark) => (
-                <span
-                  className="rounded-full border border-[rgba(219,79,135,0.28)] bg-[var(--accent-soft)] px-2 py-1 font-bold text-[var(--accent-strong)]"
-                  key={mark}
-                >
-                  {archiveMarkLabel(mark)}
-                </span>
-              ))}
+              {toDisplayMarks(anime.marks).map((mark) => {
+                const tone = getMarkTone(mark);
+                return (
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-bold ${tone.badge}`}
+                    key={mark}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`h-1.5 w-1.5 rounded-full ${tone.dot}`}
+                    />
+                    {archiveMarkLabel(mark)}
+                  </span>
+                );
+              })}
             </div>
+            {anime.comment.trim() ? (
+              <p
+                className="mt-1.5 truncate text-xs text-[var(--ink-muted)]"
+                title={anime.comment}
+              >
+                “{anime.comment.trim()}”
+              </p>
+            ) : (
+              <p className="mt-1.5 text-[11px] text-[var(--ink-subtle)]/80">
+                暂无感想
+              </p>
+            )}
           </div>
 
           <div className="flex flex-shrink-0 items-center gap-1">

@@ -4,6 +4,7 @@ import type {
   ArchiveGroup,
   ArchiveScope,
 } from "@/lib/archive/types";
+import { archiveFormatLabel } from "@/lib/anime/format";
 import { archiveMarkLabel } from "@/lib/anime/marks";
 
 interface ActiveFiltersProps {
@@ -37,6 +38,7 @@ function hasActiveFilters(filters: ArchiveFilters) {
     filters.q !== "" ||
     filters.year !== "" ||
     filters.season !== "" ||
+    filters.format !== "" ||
     filters.marks.length > 0 ||
     filters.rating !== null
   );
@@ -65,6 +67,12 @@ export default function ActiveFilters({
   if (filters.season) {
     chips.push({ key: "season", label: `季度 ${filters.season}` });
   }
+  if (filters.format) {
+    chips.push({
+      key: "format",
+      label: `类型 ${archiveFormatLabel(filters.format)}`,
+    });
+  }
   for (const mark of filters.marks) {
     chips.push({
       key: "marks",
@@ -80,7 +88,7 @@ export default function ActiveFilters({
   }
 
   return (
-    <div className="mb-8 flex min-h-11 flex-wrap items-center gap-2 rounded-2xl px-1">
+    <div className="ui-panel mb-6 flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-2.5 sm:px-4">
       <div
         aria-label="分类"
         className="flex items-center gap-1.5"
@@ -89,17 +97,17 @@ export default function ActiveFilters({
         <span className="text-xs font-semibold text-[var(--ink-subtle)]">
           分类
         </span>
-        <div className="flex gap-1 rounded-full border border-white/80 bg-white/55 p-1">
+        <div className="flex gap-0.5 rounded-full border border-[rgba(91,83,112,0.1)] bg-[rgba(246,243,251,0.85)] p-0.5">
           {scopeOptions.map((option) => {
             const active = filters.scope === option.value;
             const count = option.value === "solo" ? soloCount : workCount;
             return (
               <button
                 aria-pressed={active}
-                className={`min-h-8 rounded-full px-3 text-xs font-bold transition-colors ${
+                className={`min-h-8 rounded-full px-2.5 text-xs font-bold transition-all ${
                   active
-                    ? "bg-white text-[var(--accent-strong)] shadow-sm"
-                    : "text-[var(--ink-muted)] hover:bg-white/70"
+                    ? "bg-white text-[var(--accent-strong)] shadow-[0_2px_8px_rgba(52,40,78,0.1)]"
+                    : "text-[var(--ink-muted)] hover:bg-white/70 hover:text-[var(--ink)]"
                 }`}
                 key={option.value}
                 onClick={() => onScopeChange(option.value)}
@@ -114,24 +122,26 @@ export default function ActiveFilters({
           })}
         </div>
       </div>
-      <p aria-live="polite" className="text-sm font-bold text-[var(--ink)]">
-        {filters.scope === "work" ? "找到" : "找到"} {resultCount}{" "}
-        {filters.scope === "work" ? "部作品" : "部"}
+
+      <p aria-live="polite" className="text-xs font-bold text-[var(--ink)] sm:text-sm">
+        找到 {resultCount} {filters.scope === "work" ? "部作品" : "部"}
       </p>
+
       {chips.map((chip) => (
         <button
           aria-label={`移除${chip.label}`}
-          className="ui-chip ui-chip-active min-h-9 px-3 text-xs"
+          className="ui-chip ui-chip-active min-h-8 px-2.5 text-xs"
           key={`${chip.key}-${chip.value ?? chip.label}`}
           onClick={() => onRemove(chip.key, chip.value)}
           type="button"
         >
           {chip.label}
-          <span aria-hidden="true" className="ml-1">
+          <span aria-hidden="true" className="ml-0.5 opacity-75">
             ×
           </span>
         </button>
       ))}
+
       <div className="ml-auto flex flex-wrap items-center gap-2">
         <div
           aria-label="排列维度"
@@ -141,16 +151,16 @@ export default function ActiveFilters({
           <span className="text-xs font-semibold text-[var(--ink-subtle)]">
             排列
           </span>
-          <div className="flex gap-1 rounded-full border border-white/80 bg-white/55 p-1">
+          <div className="flex gap-0.5 rounded-full border border-[rgba(91,83,112,0.1)] bg-[rgba(246,243,251,0.85)] p-0.5">
             {groupOptions.map((option) => {
               const active = filters.group === option.value;
               return (
                 <button
                   aria-pressed={active}
-                  className={`min-h-8 rounded-full px-3 text-xs font-bold transition-colors ${
+                  className={`min-h-8 rounded-full px-2.5 text-xs font-bold transition-all ${
                     active
-                      ? "bg-white text-[var(--accent-strong)] shadow-sm"
-                      : "text-[var(--ink-muted)] hover:bg-white/70"
+                      ? "bg-white text-[var(--accent-strong)] shadow-[0_2px_8px_rgba(52,40,78,0.1)]"
+                      : "text-[var(--ink-muted)] hover:bg-white/70 hover:text-[var(--ink)]"
                   }`}
                   key={option.value}
                   onClick={() => onGroupChange(option.value)}
@@ -166,20 +176,24 @@ export default function ActiveFilters({
           aria-label={
             filters.direction === "desc" ? "改为升序排列" : "改为降序排列"
           }
-          className="ui-button ui-button-secondary min-h-9 gap-1 px-3 py-2 text-xs"
+          className="ui-button ui-button-secondary min-h-8 gap-1 px-3 py-1.5 text-xs"
           onClick={() =>
             onDirectionChange(
               filters.direction === "desc" ? "asc" : "desc",
             )
           }
-          title={filters.direction === "desc" ? "当前降序（高→低 / 新→旧）" : "当前升序（低→高 / 旧→新）"}
+          title={
+            filters.direction === "desc"
+              ? "当前降序（高→低 / 新→旧）"
+              : "当前升序（低→高 / 旧→新）"
+          }
           type="button"
         >
           {filters.direction === "desc" ? "降序 ↓" : "升序 ↑"}
         </button>
         {hasActiveFilters(filters) && (
           <button
-            className="ui-button ui-button-secondary min-h-9 px-3 py-2 text-xs"
+            className="ui-button ui-button-secondary min-h-8 px-3 py-1.5 text-xs"
             onClick={onClear}
             type="button"
           >

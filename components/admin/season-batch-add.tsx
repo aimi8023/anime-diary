@@ -127,6 +127,7 @@ export default function SeasonBatchAdd({
         comment: "",
         tags: [],
         episodes: candidate.episodes,
+        ...(candidate.format ? { format: candidate.format } : {}),
         bangumiId: candidate.bangumiId,
         bangumiUrl: candidate.bangumiUrl,
         ...(candidate.airDate ? { airDate: candidate.airDate } : {}),

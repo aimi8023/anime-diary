@@ -1,10 +1,11 @@
+import type { AnimeFormat } from "@/lib/anime/format";
 import type { Anime } from "@/lib/types";
 import type { ArchiveWork } from "./works";
 
 /** 档案的排列维度：按播出季度（1/4/7/10 月档期）、按评分分段。 */
 export type ArchiveGroup = "season" | "rating";
 /**
- * 顶层分类：单作 = 没有归集的独立作品；作品 = 归集了分季/上下半/剧场版的作品。
+ * 顶层分类：单作 = 条目逐一展示；作品 = 归集分季/上下半/剧场版为一部作品。
  * 每个番都是作品，区别只在于它是一条还是多条归在一起。
  */
 export type ArchiveScope = "solo" | "work";
@@ -20,6 +21,7 @@ export interface ArchiveFilters {
   q: string;
   year: string;
   season: "" | "春" | "夏" | "秋" | "冬";
+  format: "" | AnimeFormat;
   marks: string[];
   rating: number | null;
   scope: ArchiveScope;

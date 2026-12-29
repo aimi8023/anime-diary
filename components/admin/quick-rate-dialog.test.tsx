@@ -124,6 +124,37 @@ describe("QuickRateDialog", () => {
     );
   });
 
+  it("sends only a single PUT even when the work has siblings (server syncs atomically)", async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ success: true }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <QuickRateDialog
+        anime={{ ...unrated, id: "s-1", series: "无职转生", rating: 9 }}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+        siblings={[
+          { ...unrated, id: "s-2", series: "无职转生", rating: 10 },
+          { ...unrated, id: "s-3", series: "无职转生", rating: 9.5 },
+        ]}
+      />,
+    );
+
+    await user.click(screen.getByRole("checkbox", { name: "等续作" }));
+    await user.click(screen.getByRole("button", { name: "保存" }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/anime/s-1",
+      expect.objectContaining({ method: "PUT" }),
+    );
+  });
+
   it("closes on escape", async () => {    const user = userEvent.setup();
     const onClose = vi.fn();
     vi.stubGlobal("fetch", vi.fn());

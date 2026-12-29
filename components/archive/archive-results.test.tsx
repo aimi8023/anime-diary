@@ -162,4 +162,43 @@ describe("ArchiveResults", () => {
     await user.click(screen.getByRole("button", { name: "清除筛选" }));
     expect(onClearFilters).toHaveBeenCalledOnce();
   });
+
+  it("renders only the initial batch of groups and marks later groups lazy", async () => {
+    const user = userEvent.setup();
+    const onLoadMore = vi.fn();
+    const manyRecords: Anime[] = Array.from({ length: 8 }, (_, index) => ({
+      ...records[1],
+      id: `season-${index}`,
+      title: `作品-${2026 - index}`,
+      season: `${2026 - index}春`,
+      cover: `https://img.zhanghome.qzz.io/covers/${index}.jpg`,
+    }));
+
+    const { container } = render(
+      <ArchiveResults
+        filters={DEFAULT_ARCHIVE_FILTERS}
+        onClearFilters={vi.fn()}
+        onLoadMore={onLoadMore}
+        onSelect={vi.fn()}
+        records={manyRecords}
+        visibleGroupCount={6}
+        works={[]}
+      />,
+    );
+
+    // 仅挂载前 6 个分组，第 7、8 组暂未挂载。
+    expect(screen.getByText("作品-2026")).toBeInTheDocument();
+    expect(screen.getByText("作品-2021")).toBeInTheDocument();
+    expect(screen.queryByText("作品-2020")).not.toBeInTheDocument();
+
+    // 只有第一个分组的首排图片为 eager，后续分组全部为 lazy。
+    const images = Array.from(container.querySelectorAll("img"));
+    expect(images[0]).toHaveAttribute("loading", "eager");
+    expect(images[1]).toHaveAttribute("loading", "lazy");
+
+    await user.click(
+      screen.getByRole("button", { name: /加载更多（还有 2 个分组/ }),
+    );
+    expect(onLoadMore).toHaveBeenCalledOnce();
+  });
 });

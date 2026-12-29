@@ -99,6 +99,7 @@ for (const pick of picks) {
     // 以后同作品的续季/剧场版才能通过标题相似度并进来。
     series: series || title,
     marks: normalizeMarks(pick.marks ?? []),
+    format: pick.format || (s.platform === "剧场版" ? "movie" : "tv"),
     bangumiId: bgmId,
     bangumiUrl: `https://bgm.tv/subject/${bgmId}`,
     originalTitle: (s.name || "").trim(),

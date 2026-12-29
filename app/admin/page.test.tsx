@@ -416,4 +416,60 @@ describe("AdminPage Bangumi entry", () => {
       "true",
     );
   });
+
+  it("filters admin records by year, mark, and missing comments", async () => {
+    const user = userEvent.setup();
+    const list = [
+      {
+        ...existingAnime,
+        id: "r1",
+        title: "葬送的芙莉莲",
+        season: "2023秋",
+        comment: "时间与记忆",
+        marks: ["rewatch"],
+      },
+      {
+        ...existingAnime,
+        id: "r2",
+        title: "无感想新番",
+        season: "2025夏",
+        comment: "",
+        marks: ["sequel"],
+      },
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) => {
+        if (String(input) === "/api/anime") return jsonResponse(list);
+        throw new Error(`Unexpected fetch: ${String(input)}`);
+      }),
+    );
+
+    render(<AdminPage />);
+    expect(await screen.findByText("葬送的芙莉莲")).toBeInTheDocument();
+    expect(screen.getByText("“时间与记忆”")).toBeInTheDocument();
+    expect(screen.getByText("暂无感想")).toBeInTheDocument();
+
+    // 只看无感想
+    await user.click(screen.getByRole("button", { name: "只看无感想 1" }));
+    expect(screen.getByText("无感想新番")).toBeInTheDocument();
+    expect(screen.queryByText("葬送的芙莉莲")).not.toBeInTheDocument();
+
+    // 重置后按年份筛选
+    await user.click(screen.getByRole("button", { name: "重置筛选" }));
+    await user.selectOptions(screen.getByLabelText("年份"), "2023");
+    expect(screen.getByText("葬送的芙莉莲")).toBeInTheDocument();
+    expect(screen.queryByText("无感想新番")).not.toBeInTheDocument();
+
+    // 切换按标记筛选
+    await user.click(screen.getByRole("button", { name: "重置筛选" }));
+    await user.click(
+      within(screen.getByRole("group", { name: "按标记筛选" })).getByRole(
+        "button",
+        { name: "等续作" },
+      ),
+    );
+    expect(screen.getByText("无感想新番")).toBeInTheDocument();
+    expect(screen.queryByText("葬送的芙莉莲")).not.toBeInTheDocument();
+  });
 });

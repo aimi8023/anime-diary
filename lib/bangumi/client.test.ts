@@ -111,6 +111,7 @@ describe("Bangumi client", () => {
         coverThumb: "https://lain.bgm.tv/common.jpg",
         airDate: "2022-10-09",
         episodes: 12,
+        format: "tv",
       },
     ]);
     expect(fetchMock).toHaveBeenCalledWith(

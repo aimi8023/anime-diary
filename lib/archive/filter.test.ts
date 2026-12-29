@@ -102,6 +102,7 @@ describe("archive filter URL state", () => {
       q: "音乐",
       year: "2024",
       season: "夏",
+      format: "",
       // 去重并按内置顺序排列，未知标记被丢弃。
       marks: ["rewatch", "source"],
       rating: 8.5,
@@ -109,6 +110,37 @@ describe("archive filter URL state", () => {
       group: "season",
       direction: "desc",
     });
+  });
+
+  it("parses, serializes, and filters format (tv vs movie) with legacy tv default", () => {
+    expect(parseArchiveFilters({ format: "movie" })).toMatchObject({
+      format: "movie",
+    });
+    expect(parseArchiveFilters({ format: "invalid" })).toMatchObject({
+      format: "",
+    });
+    expect(
+      serializeArchiveFilters({
+        ...DEFAULT_ARCHIVE_FILTERS,
+        format: "movie",
+      }).toString(),
+    ).toBe("format=movie");
+
+    const mixed = [
+      { ...records[0], id: "legacy-tv", format: undefined },
+      { ...records[1], id: "explicit-tv", format: "tv" as const },
+      { ...records[2], id: "movie-1", format: "movie" as const },
+    ];
+    expect(
+      filterAnime(mixed, { ...DEFAULT_ARCHIVE_FILTERS, format: "movie" }).map(
+        (item) => item.id,
+      ),
+    ).toEqual(["movie-1"]);
+    expect(
+      filterAnime(mixed, { ...DEFAULT_ARCHIVE_FILTERS, format: "tv" })
+        .map((item) => item.id)
+        .sort(),
+    ).toEqual(["explicit-tv", "legacy-tv"]);
   });
 
   it("drops unknown marks from the URL instead of failing", () => {
@@ -309,12 +341,27 @@ describe("archive filtering and grouping", () => {
     expect(byRating[0].works.map((w) => w.key)).toEqual(["乙作品"]);
   });
 
+  it("keeps unrated works at the end in both rating directions", () => {
+    const works = groupIntoWorks([
+      { ...records[0], id: "u1", series: "未评作品", rating: 0 },
+      { ...records[1], id: "r1", series: "低分作品", rating: 6 },
+      { ...records[2], id: "r2", series: "高分作品", rating: 9.5 },
+    ]);
+
+    const asc = groupWorksByOrder(works, { group: "rating", direction: "asc" });
+    expect(asc.map((g) => g.label)).toEqual(["★ 6.0", "★ 9.5", "未评分"]);
+
+    const desc = groupWorksByOrder(works, { group: "rating", direction: "desc" });
+    expect(desc.map((g) => g.label)).toEqual(["★ 9.5", "★ 6.0", "未评分"]);
+  });
+
   it("requires every active condition to hold at once", () => {
     expect(
       filterAnime(records, {
         q: "",
         year: "2024",
         season: "夏",
+        format: "",
         marks: [],
         rating: 8,
         scope: "solo",

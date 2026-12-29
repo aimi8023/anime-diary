@@ -1,4 +1,6 @@
 import { nanoid } from "nanoid";
+import { isAnimeFormat } from "@/lib/anime/format";
+import { normalizeMarks } from "@/lib/anime/marks";
 import type {
   AnimeState,
   BackupReason,
@@ -82,6 +84,8 @@ function normalizeStoredData(data: Anime[]): Anime[] {
         typeof cloned.series === "string" && cloned.series.trim().length > 0
           ? cloned.series.trim()
           : undefined,
+      // format 仅保留有效枚举值，缺失或旧数据留 undefined（展示与筛选默认视为 tv）。
+      format: isAnimeFormat(cloned.format) ? cloned.format : undefined,
     };
   });
 }
@@ -185,7 +189,36 @@ export function createVersionedStorage(
         }
         const duplicate = duplicateBangumi(current, anime.bangumiId);
         if (duplicate) throw new DuplicateBangumiError(duplicate.id);
-        return [...current, structuredClone(anime)];
+
+        const nextRecord = structuredClone(anime);
+        const seriesName = nextRecord.series?.trim();
+        if (!seriesName) {
+          return [...current, nextRecord];
+        }
+
+        // 标记属于整部作品：新增同系列条目时在同一次原子写入中合并同步标记，
+        // 既避免新建条目丢掉老季标记，也不产生多次快照。
+        const siblings = current.filter(
+          (item) => item.series?.trim() === seriesName,
+        );
+        if (siblings.length === 0) {
+          return [...current, nextRecord];
+        }
+
+        const mergedMarks = normalizeMarks([
+          ...(nextRecord.marks ?? []),
+          ...siblings.flatMap((item) => item.marks ?? []),
+        ]);
+        nextRecord.marks = mergedMarks;
+
+        return [
+          ...current.map((item) =>
+            item.series?.trim() === seriesName
+              ? { ...item, marks: [...mergedMarks] }
+              : item,
+          ),
+          nextRecord,
+        ];
       });
     },
 
@@ -199,6 +232,23 @@ export function createVersionedStorage(
         if (duplicate) throw new DuplicateBangumiError(duplicate.id);
 
         current[index] = next;
+
+        // 当本次更新显式修改了标记且条目归属作品集时，原子同步全部同作品条目，
+        // 只产生一份备份快照，避免前端循环 PUT 引发乐观锁冲突与快照浪费。
+        const hasMarksUpdate = Object.prototype.hasOwnProperty.call(
+          data,
+          "marks",
+        );
+        const seriesName = next.series?.trim();
+        if (hasMarksUpdate && seriesName) {
+          const syncedMarks = [...(next.marks ?? [])];
+          for (let i = 0; i < current.length; i += 1) {
+            if (i !== index && current[i].series?.trim() === seriesName) {
+              current[i] = { ...current[i], marks: [...syncedMarks] };
+            }
+          }
+        }
+
         return current;
       });
     },

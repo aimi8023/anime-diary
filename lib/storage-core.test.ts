@@ -241,4 +241,75 @@ describe("createVersionedStorage", () => {
       expect.any(Error),
     );
   });
+
+  it("atomically syncs marks across same-series entries in a single snapshot on update", async () => {
+    const s1: Anime = {
+      ...first,
+      id: "s1",
+      series: "无职转生",
+      rating: 9,
+      comment: "第一季感想",
+      marks: [],
+    };
+    const s2: Anime = {
+      ...second,
+      id: "s2",
+      series: "无职转生",
+      rating: 10,
+      comment: "第二季感想",
+      marks: [],
+    };
+    const other: Anime = {
+      ...second,
+      id: "other",
+      bangumiId: 9999,
+      series: "其他作品",
+      marks: [],
+    };
+    const adapter = new MemoryAdapter([s1, s2, other]);
+    const storage = createStorage(adapter);
+
+    await storage.update("s1", { rating: 9.5, marks: ["rewatch", "sequel"] });
+
+    // 只写一次存储、只生成一份快照。
+    expect(adapter.commits).toHaveLength(1);
+    expect(adapter.backups).toHaveLength(1);
+
+    const updatedS1 = adapter.state.data.find((item) => item.id === "s1");
+    const updatedS2 = adapter.state.data.find((item) => item.id === "s2");
+    const untouched = adapter.state.data.find((item) => item.id === "other");
+
+    expect(updatedS1?.marks).toEqual(["rewatch", "sequel"]);
+    expect(updatedS1?.rating).toBe(9.5);
+    // 同作品兄弟同步标记，但不动它的评分和感想。
+    expect(updatedS2?.marks).toEqual(["rewatch", "sequel"]);
+    expect(updatedS2?.rating).toBe(10);
+    expect(updatedS2?.comment).toBe("第二季感想");
+    expect(untouched?.marks).toEqual([]);
+  });
+
+  it("merges and syncs marks atomically when adding a new entry to an existing series", async () => {
+    const s1: Anime = {
+      ...first,
+      id: "s1",
+      series: "芙莉莲",
+      marks: ["rewatch"],
+    };
+    const adapter = new MemoryAdapter([s1]);
+    const storage = createStorage(adapter);
+
+    await storage.add({
+      ...second,
+      id: "s2",
+      series: "芙莉莲",
+      marks: ["sequel"],
+    });
+
+    expect(adapter.commits).toHaveLength(1);
+    expect(adapter.backups).toHaveLength(1);
+    expect(adapter.state.data.map((item) => item.marks)).toEqual([
+      ["rewatch", "sequel"],
+      ["rewatch", "sequel"],
+    ]);
+  });
 });

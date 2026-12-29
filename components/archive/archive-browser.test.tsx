@@ -91,7 +91,7 @@ describe("ArchiveBrowser filtering", () => {
 
     expect(screen.getByRole("search")).toBeInTheDocument();
     expect(screen.getByLabelText("搜索标题或感想")).toBeInTheDocument();
-    expect(screen.getByLabelText("年份")).toHaveValue("2024");
+    expect(screen.getByLabelText("年份")).toHaveTextContent("2024");
     expect(screen.getByText("找到 2 部")).toBeInTheDocument();
     // 弹窗式搜索已移除：页面上不存在对话框，也不需要点击触发。
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -148,8 +148,10 @@ describe("ArchiveBrowser filtering", () => {
     vi.stubGlobal("fetch", fetchSpy);
     renderArchive();
 
-    await user.selectOptions(screen.getByLabelText("年份"), "2024");
-    await user.selectOptions(screen.getByLabelText("评分"), "9");
+    await user.click(screen.getByLabelText("年份"));
+    await user.click(screen.getByRole("option", { name: "2024" }));
+    await user.click(screen.getByLabelText("评分"));
+    await user.click(screen.getByRole("option", { name: "9 分及以上" }));
     expect(screen.getByText("找到 1 部")).toBeInTheDocument();
 
     await user.click(
@@ -359,5 +361,113 @@ describe("ArchiveBrowser filtering", () => {
       "",
       "/?group=rating&dir=asc",
     );
+  });
+
+  it("focuses the inline search input when pressing slash", async () => {
+    const user = userEvent.setup();
+    renderArchive();
+    const input = screen.getByLabelText("搜索标题或感想");
+    expect(input).not.toHaveFocus();
+
+    await user.keyboard("/");
+    expect(input).toHaveFocus();
+  });
+
+  it("filters the archive when clicking season or mark inside the detail dialog", async () => {
+    const user = userEvent.setup();
+    renderArchive();
+
+    // 打开葬送的芙莉莲详情，点击档期反向筛选 2025年1月
+    await user.click(
+      screen.getByRole("button", { name: "查看《葬送的芙莉莲》详情" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "葬送的芙莉莲" });
+    await user.click(
+      within(dialog).getByRole("button", { name: "筛选2025年1月档期" }),
+    );
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByText("找到 1 部")).toBeInTheDocument();
+    expect(replaceStateSpy).toHaveBeenLastCalledWith(
+      null,
+      "",
+      "/?year=2025&season=%E6%98%A5",
+    );
+
+    // 再次打开详情并点击标记「追原作」反向筛选
+    await user.click(
+      screen.getByRole("button", { name: "查看《葬送的芙莉莲》详情" }),
+    );
+    const dialog2 = await screen.findByRole("dialog", { name: "葬送的芙莉莲" });
+    await user.click(
+      within(dialog2).getByRole("button", { name: "筛选标记「追原作」" }),
+    );
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByText("找到 1 部")).toBeInTheDocument();
+    expect(replaceStateSpy).toHaveBeenLastCalledWith(
+      null,
+      "",
+      "/?mark=source",
+    );
+  });
+
+  it("filters between 番剧 and 剧场版 and renders a movie badge", async () => {
+    const user = userEvent.setup();
+    const mixed: Anime[] = [
+      { ...records[0], id: "tv-1", title: "普通番剧", format: "tv" },
+      { ...records[1], id: "legacy-1", title: "老番记录" },
+      { ...records[2], id: "movie-1", title: "铃芽之旅", format: "movie" },
+    ];
+    render(
+      <ArchiveBrowser
+        records={mixed}
+        initialFilters={DEFAULT_ARCHIVE_FILTERS}
+        stats={getArchiveStats(mixed)}
+      />,
+    );
+
+    const formatGroup = screen.getByRole("group", { name: "类型" });
+    await user.click(within(formatGroup).getByRole("button", { name: "剧场版" }));
+    expect(screen.getByText("找到 1 部")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "查看《铃芽之旅》详情" }),
+    ).toBeInTheDocument();
+    expect(replaceStateSpy).toHaveBeenLastCalledWith(
+      null,
+      "",
+      "/?format=movie",
+    );
+
+    await user.click(within(formatGroup).getByRole("button", { name: "番剧" }));
+    expect(screen.getByText("找到 2 部")).toBeInTheDocument();
+    expect(replaceStateSpy).toHaveBeenLastCalledWith(null, "", "/?format=tv");
+  });
+
+  it("still finds records beyond the initial rendered batch when searching or filtering", async () => {
+    const user = userEvent.setup();
+    const tenYears: Anime[] = Array.from({ length: 10 }, (_, index) => ({
+      ...records[0],
+      id: `yr-${2026 - index}`,
+      title: index === 9 ? "千与千寻" : `测试番-${2026 - index}`,
+      season: `${2026 - index}春`,
+    }));
+
+    render(
+      <ArchiveBrowser
+        records={tenYears}
+        initialFilters={DEFAULT_ARCHIVE_FILTERS}
+        stats={getArchiveStats(tenYears)}
+      />,
+    );
+
+    // 初始只挂载前 6 组，最老的《千与千寻》暂不在 DOM 中。
+    expect(screen.queryByText("千与千寻")).not.toBeInTheDocument();
+    expect(screen.getByText("找到 10 部")).toBeInTheDocument();
+
+    // 顶部搜索直接作用于全量数据，立刻命中并展示。
+    await user.type(screen.getByLabelText("搜索标题或感想"), "千与千寻");
+    expect(await screen.findByText("找到 1 部")).toBeInTheDocument();
+    expect(screen.getByText("千与千寻")).toBeInTheDocument();
   });
 });

@@ -69,6 +69,7 @@ describe("mapSubjectToPrefill", () => {
       airDate: "2022-10-09",
       season: "2022冬",
       episodes: 12,
+      format: "tv",
       suggestedTags: [
         "芳文社",
         "音乐",
@@ -132,5 +133,20 @@ describe("mapSubjectToPrefill", () => {
     expect(
       mapSearchSubject({ ...fullSubject, images: null }).coverThumb,
     ).toBe("");
+  });
+
+  it("maps Bangumi platform 剧场版 to movie and everything else to tv", () => {
+    expect(
+      mapSubjectToPrefill({ ...fullSubject, platform: "剧场版" }).format,
+    ).toBe("movie");
+    expect(
+      mapSubjectToPrefill({ ...fullSubject, platform: "TV" }).format,
+    ).toBe("tv");
+    expect(
+      mapSubjectToPrefill({ ...fullSubject, platform: "OVA" }).format,
+    ).toBe("tv");
+    expect(
+      mapSubjectToPrefill({ ...fullSubject, platform: "WEB" }).format,
+    ).toBe("tv");
   });
 });

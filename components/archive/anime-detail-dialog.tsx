@@ -7,12 +7,25 @@ import { motion, useReducedMotion } from "framer-motion";
 import type { Anime } from "@/lib/types";
 import CoverImage from "@/components/cover-image";
 import {
+  archiveFormatLabel,
+  resolveAnimeFormat,
+  type AnimeFormat,
+} from "@/lib/anime/format";
+import {
   archiveMarkHint,
   archiveMarkLabel,
   toDisplayMarks,
 } from "@/lib/anime/marks";
 import { formatSeasonLabel } from "@/lib/season-label";
 import { useFocusTrap } from "@/components/use-focus-trap";
+import { getMarkTone, isGemRating } from "./visual-tone";
+
+function seasonOrder(season: string): number {
+  const match = season.match(/^(\d{4})(春|夏|秋|冬)$/);
+  if (!match) return 0;
+  const order = { 春: 1, 夏: 4, 秋: 7, 冬: 10 }[match[2]] ?? 0;
+  return Number(match[1]) * 100 + order;
+}
 
 interface AnimeDetailDialogProps {
   anime: Anime | null;
@@ -27,6 +40,12 @@ interface AnimeDetailDialogProps {
   sharePath?: string | null;
   /** 切换到同作品的其他条目。 */
   onSelectSibling?: (anime: Anime) => void;
+  /** 点击档期时反向筛选同档期番剧；不提供时档期保持静态展示。 */
+  onFilterSeason?: (season: string) => void;
+  /** 点击标记时反向筛选带该标记的作品；不提供时标记保持静态展示。 */
+  onFilterMark?: (mark: string) => void;
+  /** 点击类型徽标时反向筛选番剧或剧场版；不提供时保持静态展示。 */
+  onFilterFormat?: (format: AnimeFormat) => void;
 }
 
 export default function AnimeDetailDialog({
@@ -37,6 +56,9 @@ export default function AnimeDetailDialog({
   position,
   sharePath,
   onSelectSibling,
+  onFilterSeason,
+  onFilterMark,
+  onFilterFormat,
 }: AnimeDetailDialogProps) {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -131,6 +153,18 @@ export default function AnimeDetailDialog({
     ...(anime.marks ?? []),
     ...siblings.flatMap((entry) => entry.marks ?? []),
   ]);
+  const gem = isGemRating(anime.rating);
+  const format = resolveAnimeFormat(anime.format);
+  const formatLabel = archiveFormatLabel(format);
+  // 同作品条目固定按播出时间线排列，切换不同季时卡片位置保持稳定。
+  const seriesEntries =
+    siblings.length > 0
+      ? [anime, ...siblings].sort(
+          (a, b) =>
+            seasonOrder(a.season) - seasonOrder(b.season) ||
+            a.title.localeCompare(b.title, "zh-CN"),
+        )
+      : [];
 
   function closeFromBackdrop(event: MouseEvent<HTMLDivElement>) {
     if (event.target === event.currentTarget) onClose();
@@ -140,13 +174,13 @@ export default function AnimeDetailDialog({
     <div
       aria-labelledby="anime-detail-title"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#211d35]/55 backdrop-blur-md md:items-center md:p-6"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#1c1730]/58 backdrop-blur-md md:items-center md:p-6"
       onClick={closeFromBackdrop}
       role="dialog"
     >
       <motion.article
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        className="relative max-h-[94vh] w-full overflow-hidden rounded-t-[2rem] border border-white/80 bg-[var(--canvas)] shadow-[var(--shadow-lg)] md:max-w-[960px] md:rounded-[2rem]"
+        className="relative max-h-[94vh] w-full overflow-hidden rounded-t-[2rem] border border-white/85 bg-[var(--canvas)] shadow-[var(--shadow-lg)] md:max-w-[960px] md:rounded-[2rem]"
         initial={{
           opacity: 0,
           scale: shouldReduceMotion ? 1 : 0.985,
@@ -160,13 +194,13 @@ export default function AnimeDetailDialog({
             <>
               <span
                 aria-hidden="true"
-                className="mr-1 hidden rounded-full border border-white/80 bg-white/90 px-2.5 py-1 text-[11px] font-bold tabular-nums text-[var(--ink-muted)] shadow-sm backdrop-blur sm:block"
+                className="mr-1 hidden rounded-full border border-white/85 bg-white/92 px-2.5 py-1 text-[11px] font-bold tabular-nums text-[var(--ink-muted)] shadow-sm backdrop-blur sm:block"
               >
                 {navIndex + 1} / {navTotal}
               </span>
               <button
                 aria-label="上一部"
-                className="ui-icon-button border border-white/80 bg-white/90 shadow-sm backdrop-blur"
+                className="ui-icon-button border border-white/85 bg-white/92 shadow-sm backdrop-blur"
                 disabled={!hasPrev}
                 onClick={() => {
                   setCopied(false);
@@ -187,7 +221,7 @@ export default function AnimeDetailDialog({
               </button>
               <button
                 aria-label="下一部"
-                className="ui-icon-button border border-white/80 bg-white/90 shadow-sm backdrop-blur"
+                className="ui-icon-button border border-white/85 bg-white/92 shadow-sm backdrop-blur"
                 disabled={!hasNext}
                 onClick={() => {
                   setCopied(false);
@@ -210,7 +244,7 @@ export default function AnimeDetailDialog({
           )}
           <button
             aria-label="关闭详情"
-            className="ui-icon-button border border-white/80 bg-white/90 text-xl font-normal text-[var(--ink-muted)] shadow-sm backdrop-blur"
+            className="ui-icon-button border border-white/85 bg-white/92 text-xl font-normal text-[var(--ink-muted)] shadow-sm backdrop-blur"
             onClick={onClose}
             ref={closeButtonRef}
             type="button"
@@ -225,21 +259,25 @@ export default function AnimeDetailDialog({
         >
           <section
             aria-label="作品封面"
-            className="relative flex min-h-[220px] items-center justify-center overflow-hidden bg-gradient-to-br from-[#eee5f5] to-[#dce8f4] px-8 py-5 md:min-h-[580px] md:p-8"
+            className="relative flex min-h-[230px] flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-[#efe6f6] to-[#ddeaf6] px-8 py-6 md:min-h-[580px] md:p-8"
           >
             {anime.cover && (
               <>
                 <CoverImage
                   alt=""
-                  className="scale-110 object-cover opacity-35 blur-2xl"
+                  className="scale-115 object-cover opacity-40 blur-2xl"
                   fallbackMode="hidden"
                   sizes="360px"
                   src={anime.cover}
                 />
-                <div className="absolute inset-0 bg-gradient-to-b from-white/8 via-[var(--canvas)]/12 to-[#211d35]/25" />
+                <div className="absolute inset-0 bg-gradient-to-b from-white/10 via-[var(--canvas)]/10 to-[#1f1b33]/32" />
               </>
             )}
-            <div className="relative aspect-[2/3] w-[42vw] max-w-[180px] overflow-hidden rounded-[1.25rem] border border-white/70 bg-white/45 shadow-[0_24px_70px_rgba(33,29,53,0.28)] md:w-full md:max-w-[280px] md:rounded-[1.5rem]">
+            <div
+              className={`relative aspect-[2/3] w-[42vw] max-w-[180px] overflow-hidden rounded-[1.25rem] border bg-white/45 shadow-[0_26px_72px_rgba(31,27,51,0.32)] md:w-full md:max-w-[276px] md:rounded-[1.45rem] ${
+                gem ? "border-[#f3d189]/90 ring-2 ring-[#f3d189]/35" : "border-white/75"
+              }`}
+            >
               {anime.cover ? (
                 <CoverImage
                   alt={`${anime.title}封面`}
@@ -253,7 +291,7 @@ export default function AnimeDetailDialog({
                 <div className="flex h-full flex-col items-center justify-center gap-3 text-[var(--ink-subtle)]">
                   <span
                     aria-hidden="true"
-                    className="text-5xl font-black tracking-tight"
+                    className="text-5xl font-bold tracking-tight"
                   >
                     {anime.title.charAt(0) || "◌"}
                   </span>
@@ -261,6 +299,12 @@ export default function AnimeDetailDialog({
                 </div>
               )}
             </div>
+            <p
+              aria-hidden="true"
+              className="relative mt-4 hidden rounded-full border border-white/55 bg-white/55 px-3 py-1 text-[11px] font-bold tracking-wider text-[var(--ink)] shadow-sm md:block"
+            >
+              {formatSeasonLabel(anime.season)}
+            </p>
           </section>
 
           <section
@@ -268,91 +312,246 @@ export default function AnimeDetailDialog({
             className="relative md:max-h-[94vh] md:overflow-y-auto"
             ref={paneScrollRef}
           >
-            <div className="space-y-7 px-6 pb-8 pt-7 sm:px-8 md:px-10 md:pb-10 md:pt-16">
+            <div className="space-y-6 px-6 pb-8 pt-6 sm:px-8 md:px-10 md:pb-10 md:pt-14">
               <header aria-live="polite">
-                <p className="ui-kicker">
-                  {formatSeasonLabel(anime.season)} · MY ARCHIVE
-                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="ui-kicker">
+                    {formatSeasonLabel(anime.season)} · MY ARCHIVE
+                  </p>
+                  {onFilterFormat ? (
+                    <button
+                      aria-label={`筛选类型「${formatLabel}」`}
+                      className={`ui-focus inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition hover:-translate-y-0.5 ${
+                        format === "movie"
+                          ? "border-[rgba(102,80,176,0.34)] bg-[var(--lilac-soft)] text-[var(--lilac)]"
+                          : "border-[rgba(46,121,173,0.28)] bg-[var(--info-soft)] text-[var(--info)]"
+                      }`}
+                      onClick={() => onFilterFormat(format)}
+                      title={`点击筛选全部${formatLabel}`}
+                      type="button"
+                    >
+                      {formatLabel}
+                    </button>
+                  ) : (
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                        format === "movie"
+                          ? "border-[rgba(102,80,176,0.34)] bg-[var(--lilac-soft)] text-[var(--lilac)]"
+                          : "border-[rgba(46,121,173,0.28)] bg-[var(--info-soft)] text-[var(--info)]"
+                      }`}
+                    >
+                      {formatLabel}
+                    </span>
+                  )}
+                </div>
                 <h2
-                  className="mt-3 text-3xl font-black tracking-[-0.035em] text-[var(--ink)] sm:text-4xl"
+                  className="mt-2.5 text-2xl font-extrabold tracking-[-0.025em] text-[var(--ink)] sm:text-3xl"
                   id="anime-detail-title"
                 >
                   {anime.title}
                 </h2>
                 {anime.originalTitle && (
-                  <p className="mt-2 text-sm text-[var(--ink-subtle)]">
+                  <p className="mt-1.5 text-xs font-medium text-[var(--ink-subtle)] sm:text-sm">
                     {anime.originalTitle}
                   </p>
                 )}
               </header>
 
-              <dl className="grid grid-cols-2 gap-3 text-sm">
-                <div className="rounded-2xl border border-white/80 bg-white/72 p-3.5">
-                  <dt className="text-xs text-[var(--ink-subtle)]">季度</dt>
-                  <dd className="mt-1 font-bold text-[var(--ink)]">
-                    {anime.season}
-                  </dd>
-                </div>
+              <dl className="grid grid-cols-2 gap-2.5 text-sm sm:grid-cols-4">
                 <div
-                  className={`rounded-2xl border p-3.5 ${
-                    anime.rating > 0
-                      ? "border-amber-100 bg-[var(--warning-soft)]"
-                      : "border-white/80 bg-white/72"
+                  className={`rounded-2xl border p-3 ${
+                    gem
+                      ? "ui-rating-gem"
+                      : anime.rating > 0
+                        ? "border-amber-200/70 bg-[var(--warning-soft)]"
+                        : "border-white/85 bg-white/76"
                   }`}
                 >
                   <dt
-                    className={`text-xs ${
-                      anime.rating > 0
-                        ? "text-[var(--warning)]"
-                        : "text-[var(--ink-subtle)]"
+                    className={`text-[11px] font-semibold ${
+                      gem
+                        ? "text-[var(--gold-ink)]/80"
+                        : anime.rating > 0
+                          ? "text-[var(--warning)]/85"
+                          : "text-[var(--ink-subtle)]"
                     }`}
                   >
                     评分
                   </dt>
                   <dd
-                    className={`mt-1 font-black ${
-                      anime.rating > 0
-                        ? "text-[var(--warning)]"
-                        : "text-[var(--ink-muted)]"
+                    className={`mt-1 text-base font-extrabold tabular-nums ${
+                      gem
+                        ? "text-[var(--gold-ink)]"
+                        : anime.rating > 0
+                          ? "text-[var(--warning)]"
+                          : "text-[var(--ink-muted)]"
                     }`}
                   >
                     {anime.rating > 0 ? `★ ${anime.rating}` : "未评分"}
                   </dd>
                 </div>
-                {anime.episodes > 0 && (
-                  <div className="rounded-2xl border border-white/80 bg-white/72 p-3.5">
-                    <dt className="text-xs text-[var(--ink-subtle)]">集数</dt>
+                {onFilterSeason && /^\d{4}[春夏秋冬]$/.test(anime.season) ? (
+                  <button
+                    aria-label={`筛选${formatSeasonLabel(anime.season)}档期`}
+                    className="ui-focus group rounded-2xl border border-white/85 bg-white/76 p-3 text-left transition hover:-translate-y-0.5 hover:border-[rgba(219,79,135,0.36)] hover:bg-white"
+                    onClick={() => onFilterSeason(anime.season)}
+                    title={`点击查看 ${formatSeasonLabel(anime.season)} 全部作品`}
+                    type="button"
+                  >
+                    <dt className="flex items-center justify-between text-[11px] font-semibold text-[var(--ink-subtle)]">
+                      <span>档期</span>
+                      <span
+                        aria-hidden="true"
+                        className="text-[10px] text-[var(--accent-strong)] opacity-60 transition group-hover:opacity-100"
+                      >
+                        筛选 ↗
+                      </span>
+                    </dt>
+                    <dd className="mt-1 font-bold text-[var(--ink)] transition-colors group-hover:text-[var(--accent-strong)]">
+                      {formatSeasonLabel(anime.season)}
+                    </dd>
+                  </button>
+                ) : (
+                  <div className="rounded-2xl border border-white/85 bg-white/76 p-3">
+                    <dt className="text-[11px] font-semibold text-[var(--ink-subtle)]">
+                      档期
+                    </dt>
                     <dd className="mt-1 font-bold text-[var(--ink)]">
+                      {formatSeasonLabel(anime.season)}
+                    </dd>
+                  </div>
+                )}
+                {anime.episodes > 0 && (
+                  <div className="rounded-2xl border border-white/85 bg-white/76 p-3">
+                    <dt className="text-[11px] font-semibold text-[var(--ink-subtle)]">
+                      集数
+                    </dt>
+                    <dd className="mt-1 font-bold tabular-nums text-[var(--ink)]">
                       {anime.episodes} 话
                     </dd>
                   </div>
                 )}
                 {anime.airDate && (
-                  <div className="rounded-2xl border border-white/80 bg-white/72 p-3.5">
-                    <dt className="text-xs text-[var(--ink-subtle)]">首播</dt>
-                    <dd className="mt-1 font-bold text-[var(--ink)]">
+                  <div className="rounded-2xl border border-white/85 bg-white/76 p-3">
+                    <dt className="text-[11px] font-semibold text-[var(--ink-subtle)]">
+                      首播
+                    </dt>
+                    <dd className="mt-1 font-bold tabular-nums text-[var(--ink)]">
                       {anime.airDate}
                     </dd>
                   </div>
                 )}
               </dl>
 
-              {/* 作品视图点开一部作品时，把同作品的所有条目一并列出。 */}
-              {siblings.length > 0 && (
+              {anime.comment && (
+                <section className="relative overflow-hidden rounded-[1.35rem] border border-white/88 bg-white/78 p-5 shadow-[0_6px_22px_rgba(48,37,74,0.05),inset_0_1px_0_rgba(255,255,255,0.95)]">
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-y-4 left-0 w-1 rounded-r-full bg-gradient-to-b from-[var(--accent)] via-[#8b5cc4] to-[var(--info)]"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="ui-serif-accent pointer-events-none absolute right-4 top-1 select-none text-5xl leading-none text-[var(--accent)]/12"
+                  >
+                    ”
+                  </span>
+                  <h3 className="ui-kicker pl-1">我的感想</h3>
+                  <p className="mt-2.5 whitespace-pre-wrap pl-1 text-[14.5px] leading-7 text-[var(--ink)]/88">
+                    {anime.comment}
+                  </p>
+                </section>
+              )}
+
+              {(marks.length > 0 || tags.length > 0) && (
+                <div className="space-y-2.5">
+                  {marks.length > 0 && (
+                    <div
+                      aria-label="标记"
+                      className="flex flex-wrap items-center gap-2"
+                    >
+                      <span className="text-xs font-bold text-[var(--ink-subtle)]">
+                        标记
+                      </span>
+                      {marks.map((mark) => {
+                        const tone = getMarkTone(mark);
+                        const label = archiveMarkLabel(mark);
+                        const hint = archiveMarkHint(mark);
+                        if (onFilterMark) {
+                          return (
+                            <button
+                              aria-label={`筛选标记「${label}」`}
+                              className={`ui-focus inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition hover:-translate-y-0.5 hover:shadow-sm ${tone.badge}`}
+                              key={mark}
+                              onClick={() => onFilterMark(mark)}
+                              title={
+                                hint
+                                  ? `${hint}（点击筛选同类作品）`
+                                  : `点击筛选「${label}」作品`
+                              }
+                              type="button"
+                            >
+                              <span
+                                aria-hidden="true"
+                                className={`h-1.5 w-1.5 rounded-full ${tone.dot}`}
+                              />
+                              {label}
+                            </button>
+                          );
+                        }
+                        return (
+                          <span
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold ${tone.badge}`}
+                            key={mark}
+                            title={hint}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={`h-1.5 w-1.5 rounded-full ${tone.dot}`}
+                            />
+                            {label}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {tags.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {tags.map((tag) => (
+                        <span
+                          className="inline-flex min-h-7 items-center rounded-full border border-[rgba(91,83,112,0.14)] bg-white/74 px-2.5 text-xs font-medium text-[var(--ink-muted)]"
+                          key={tag}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="mr-0.5 text-[var(--ink-subtle)]"
+                          >
+                            #
+                          </span>
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* 作品视图点开一部作品时，把同作品的所有条目按播出时间线列出。 */}
+              {seriesEntries.length > 0 && (
                 <div>
-                  <p className="mb-2 text-xs font-bold text-[var(--ink-subtle)]">
-                    同作品 · 共 {siblings.length + 1} 个条目
+                  <p className="mb-2.5 text-xs font-bold text-[var(--ink-subtle)]">
+                    同作品 · 共 {seriesEntries.length} 个条目
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    {[anime, ...siblings].map((entry) => {
+                    {seriesEntries.map((entry) => {
                       const isCurrent = entry.id === anime.id;
                       return (
                         <button
                           aria-current={isCurrent ? "true" : undefined}
                           className={`w-[92px] shrink-0 rounded-xl border p-1 text-left transition ${
                             isCurrent
-                              ? "border-[rgba(219,79,135,0.45)] bg-[var(--accent-soft)]"
-                              : "border-white/80 bg-white/65 hover:bg-white/90"
+                              ? "border-[rgba(219,79,135,0.48)] bg-[var(--accent-soft)]/85 shadow-sm"
+                              : "border-white/85 bg-white/70 hover:-translate-y-0.5 hover:bg-white"
                           }`}
                           disabled={isCurrent || !onSelectSibling}
                           key={entry.id}
@@ -369,15 +568,26 @@ export default function AnimeDetailDialog({
                                 src={entry.cover}
                               />
                             ) : (
-                              <span className="flex h-full items-center justify-center text-lg font-black text-[var(--ink-subtle)]">
+                              <span className="flex h-full items-center justify-center bg-gradient-to-br from-[#fdeef5] to-[#e8f2fc] text-lg font-bold text-[var(--ink-subtle)]">
                                 {entry.title.charAt(0) || "◌"}
                               </span>
                             )}
-                            <span className="absolute right-1 top-1 rounded-full bg-white/90 px-1 py-0.5 text-[9px] font-black text-[var(--warning)]">
+                            <span className="absolute right-1 top-1 rounded-full bg-white/92 px-1 py-0.5 text-[9px] font-extrabold text-[var(--warning)] shadow-sm">
                               {entry.rating > 0 ? `★${entry.rating}` : "—"}
                             </span>
+                            {resolveAnimeFormat(entry.format) === "movie" && (
+                              <span className="absolute bottom-1 left-1 rounded-full bg-[#29204d]/84 px-1.5 py-0.5 text-[8px] font-bold text-[#f4f0ff]">
+                                剧场版
+                              </span>
+                            )}
                           </span>
-                          <span className="mt-1 block text-[10px] font-bold leading-3.5 text-[var(--ink-muted)]">
+                          <span
+                            className={`mt-1 block truncate text-[10px] font-bold leading-3.5 ${
+                              isCurrent
+                                ? "text-[var(--accent-strong)]"
+                                : "text-[var(--ink-muted)]"
+                            }`}
+                          >
                             {formatSeasonLabel(entry.season)}
                           </span>
                         </button>
@@ -387,50 +597,8 @@ export default function AnimeDetailDialog({
                 </div>
               )}
 
-              {marks.length > 0 && (
-                <div
-                  aria-label="标记"
-                  className="flex flex-wrap items-center gap-2"
-                >
-                  <span className="text-xs font-bold text-[var(--ink-subtle)]">
-                    标记
-                  </span>
-                  {marks.map((mark) => (
-                    <span
-                      className="rounded-full border border-[rgba(219,79,135,0.3)] bg-[var(--accent-soft)] px-3 py-1 text-xs font-bold text-[var(--accent-strong)]"
-                      key={mark}
-                      title={archiveMarkHint(mark)}
-                    >
-                      {archiveMarkLabel(mark)}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {tags.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {tags.map((tag) => (
-                    <span
-                      className="ui-chip ui-chip-active min-h-8 px-3 text-xs"
-                      key={tag}
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {anime.comment && (
-                <section className="rounded-[1.5rem] border border-white/80 bg-white/60 p-5">
-                  <h3 className="ui-kicker">我的感想</h3>
-                  <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-[var(--ink-muted)]">
-                    {anime.comment}
-                  </p>
-                </section>
-              )}
-
               {(anime.bangumiUrl || sharePath) && (
-                <div className="flex flex-wrap gap-3">
+                <div className="flex flex-wrap gap-3 pt-1">
                   {anime.bangumiUrl && (
                     <a
                       className="ui-button ui-button-primary"

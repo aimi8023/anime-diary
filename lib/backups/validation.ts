@@ -1,4 +1,5 @@
 import type { Anime } from "@/lib/types";
+import { isAnimeFormat } from "@/lib/anime/format";
 import { ARCHIVE_MARKS } from "@/lib/anime/marks";
 import type {
   BackupIssue,
@@ -140,6 +141,21 @@ function validateAnime(value: unknown, index: number): BackupIssue[] {
         "series 必须是非空字符串",
         index,
         "series",
+      ),
+    );
+  }
+
+  if (
+    value.format !== undefined &&
+    value.format !== null &&
+    !isAnimeFormat(value.format)
+  ) {
+    issues.push(
+      issue(
+        "invalid_format_type",
+        "format 必须是 tv 或 movie",
+        index,
+        "format",
       ),
     );
   }

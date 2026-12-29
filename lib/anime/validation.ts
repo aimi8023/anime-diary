@@ -1,4 +1,5 @@
 import type { AnimeInput } from "@/lib/types";
+import { ARCHIVE_FORMATS, isAnimeFormat } from "./format";
 import { ARCHIVE_MARKS, normalizeMarks } from "./marks";
 
 export interface InputIssue {
@@ -19,6 +20,7 @@ const supportedFields = [
   "episodes",
   "tags",
   "marks",
+  "format",
   "series",
   "bangumiId",
   "bangumiUrl",
@@ -268,6 +270,20 @@ function validateInput(
         // 去重并按内置顺序排列，与展示和筛选保持同一口径。
         data.marks = normalizeMarks(raw);
       }
+    }
+  }
+
+  if (hasOwn(value, "format")) {
+    const raw = value.format;
+    if (raw === undefined || raw === null || raw === "") {
+      data.format = undefined;
+    } else if (!isAnimeFormat(raw)) {
+      issues.push({
+        path: "format",
+        message: `类型只能是：${ARCHIVE_FORMATS.map((f) => f.id).join("、")}`,
+      });
+    } else {
+      data.format = raw;
     }
   }
 

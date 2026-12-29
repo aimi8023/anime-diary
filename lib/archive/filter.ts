@@ -1,4 +1,5 @@
 import type { Anime } from "@/lib/types";
+import { isAnimeFormat, resolveAnimeFormat } from "@/lib/anime/format";
 import { normalizeMarks } from "@/lib/anime/marks";
 import { formatSeasonLabel } from "@/lib/season-label";
 import type { ArchiveWork } from "./works";
@@ -17,6 +18,7 @@ export const DEFAULT_ARCHIVE_FILTERS: ArchiveFilters = {
   q: "",
   year: "",
   season: "",
+  format: "",
   marks: [],
   rating: null,
   scope: "solo",
@@ -33,6 +35,7 @@ export function countActiveArchiveFilters(
     Number(Boolean(filters.q)) +
     Number(Boolean(filters.year)) +
     Number(Boolean(filters.season)) +
+    Number(Boolean(filters.format)) +
     filters.marks.length +
     Number(filters.rating !== null)
   );
@@ -62,6 +65,7 @@ export function parseArchiveFilters(
 ): ArchiveFilters {
   const yearValue = readParam(params, "year")?.trim() ?? "";
   const seasonValue = readParam(params, "season")?.trim() ?? "";
+  const formatValue = readParam(params, "format")?.trim() ?? "";
   const groupValue = readParam(params, "group")?.trim() ?? "";
   const dirValue = readParam(params, "dir")?.trim() ?? "";
   const marks = normalizeMarks(
@@ -78,6 +82,7 @@ export function parseArchiveFilters(
     season: ["春", "夏", "秋", "冬"].includes(seasonValue)
       ? (seasonValue as ArchiveFilters["season"])
       : "",
+    format: isAnimeFormat(formatValue) ? formatValue : "",
     marks,
     rating: parseRating(readParam(params, "rating")),
     // 单作是默认分类：绝大多数记录本身就是一部完整作品。
@@ -95,6 +100,7 @@ export function serializeArchiveFilters(
   if (filters.q) params.set("q", filters.q);
   if (filters.year) params.set("year", filters.year);
   if (filters.season) params.set("season", filters.season);
+  if (filters.format) params.set("format", filters.format);
   if (filters.marks.length > 0) params.set("mark", filters.marks.join(","));
   if (filters.rating !== null) params.set("rating", String(filters.rating));
   // 单作是默认值，不写入 URL。
@@ -166,6 +172,9 @@ export function filterAnime(
       const parts = seasonParts(anime.season);
       if (filters.year && parts.year !== filters.year) return false;
       if (filters.season && !anime.season.endsWith(filters.season)) {
+        return false;
+      }
+      if (filters.format && resolveAnimeFormat(anime.format) !== filters.format) {
         return false;
       }
       if (filters.rating !== null && anime.rating < filters.rating) {
@@ -267,7 +276,7 @@ export function groupWorksByOrder(
     const key = filters.group === "rating" ? `★${work.maxRating ?? "未评分"}` : work.latestSeason;
     const sortKey =
       filters.group === "rating"
-        ? (work.maxRating ?? -1)
+        ? (work.maxRating ?? 0)
         : seasonSortKey(work.latestSeason);
     const bucket = buckets.get(key) ?? { sortKey, works: [] };
     bucket.works.push(work);

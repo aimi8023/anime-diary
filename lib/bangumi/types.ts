@@ -1,3 +1,5 @@
+import type { AnimeFormat } from "@/lib/anime/format";
+
 export interface BangumiImages {
   large?: string;
   common?: string;
@@ -15,6 +17,7 @@ export interface BangumiSubjectSummary {
   name_cn?: string;
   date?: string;
   eps?: number;
+  platform?: string;
   images?: BangumiImages | null;
 }
 
@@ -33,6 +36,7 @@ export interface BangumiSearchResult {
   coverThumb: string;
   airDate: string;
   episodes: number;
+  format?: AnimeFormat;
   alreadyAdded?: boolean;
   localAnimeId?: string;
 }
@@ -46,5 +50,6 @@ export interface BangumiPrefill {
   airDate: string;
   season: string;
   episodes: number;
+  format?: AnimeFormat;
   suggestedTags: string[];
 }

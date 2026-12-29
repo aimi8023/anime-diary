@@ -1,3 +1,4 @@
+import { formatFromBangumiPlatform } from "@/lib/anime/format";
 import type {
   BangumiPrefill,
   BangumiSearchResult,
@@ -69,6 +70,7 @@ export function mapSearchSubject(
     coverThumb: coverThumbOf(subject),
     airDate: validAirDate(subject),
     episodes: episodesOf(subject),
+    format: formatFromBangumiPlatform(subject.platform),
   };
 }
 
@@ -93,6 +95,7 @@ export function mapSubjectToPrefill(
     airDate: base.airDate,
     season: seasonFromAirDate(base.airDate),
     episodes: base.episodes,
+    format: base.format,
     suggestedTags,
   };
 }

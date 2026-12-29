@@ -18,22 +18,30 @@ export default function ArchiveHero({ stats }: ArchiveHeroProps) {
       : "等待记录";
 
   return (
-    <section className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h1 className="text-lg font-black tracking-tight text-[var(--ink)]">
-          追番档案
-        </h1>
-        <p className="text-sm text-[var(--ink-muted)]">
-          {stats.total} 部
-          <span aria-hidden="true" className="mx-1.5 text-[var(--ink-subtle)]">
-            ·
-          </span>
-          {yearRange}
-          <span aria-hidden="true" className="mx-1.5 text-[var(--ink-subtle)]">
-            ·
-          </span>
-          {stats.seasonCount} 个季度
-        </p>
+    <section className="ui-panel mb-4 flex flex-wrap items-center justify-between gap-x-5 gap-y-2.5 px-4 py-3 sm:px-5 sm:py-3.5">
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
+        <span
+          aria-hidden="true"
+          className="h-6 w-1 rounded-full bg-gradient-to-b from-[var(--accent)] via-[#8b5cc4] to-[var(--info)]"
+        />
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+          <h1 className="text-lg font-extrabold tracking-tight text-[var(--ink)] sm:text-xl">
+            追番档案
+          </h1>
+          <p className="flex flex-wrap items-center gap-x-2 text-xs font-medium tabular-nums text-[var(--ink-muted)] sm:text-sm">
+            <span className="font-bold text-[var(--ink)]">
+              {stats.total} 部
+            </span>
+            <span aria-hidden="true" className="text-[var(--ink-subtle)]/70">
+              ·
+            </span>
+            {yearRange}
+            <span aria-hidden="true" className="text-[var(--ink-subtle)]/70">
+              ·
+            </span>
+            {stats.seasonCount} 个季度
+          </p>
+        </div>
       </div>
       <RunningTimer />
     </section>

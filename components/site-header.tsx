@@ -28,30 +28,30 @@ function ActiveFilterBadge() {
 
 export default function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-white/70 bg-white/88 shadow-[0_1px_0_rgba(255,255,255,0.55)]">
-      <div className="relative mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
+    <header className="sticky top-0 z-40 border-b border-white/80 bg-white/90 shadow-[0_6px_24px_rgba(48,37,74,0.06)]">
+      <div className="relative mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:h-15 sm:px-6">
         <Link
           aria-label="追番记录首页"
-          className="ui-focus group relative inline-flex min-h-11 items-center gap-2 rounded-full pr-2 text-lg font-bold tracking-tight text-gray-900"
+          className="ui-focus group relative inline-flex min-h-11 items-center gap-2.5 rounded-full pr-2 text-base font-bold tracking-tight text-[var(--ink)] sm:text-[17px]"
           href="/"
         >
           <span
             aria-hidden="true"
-            className="grid h-8 w-8 place-items-center rounded-full border border-white/80 bg-white/70 text-sm shadow-sm transition group-hover:rotate-6"
+            className="grid h-8 w-8 place-items-center rounded-xl border border-white/90 bg-gradient-to-br from-[#fce7f0] via-white to-[#e6f4fd] text-sm text-[var(--accent-strong)] shadow-[0_4px_12px_rgba(189,47,108,0.14)] transition duration-200 group-hover:rotate-12 group-hover:scale-105"
           >
             ✦
           </span>
-          <span className="bg-gradient-to-r from-pink-700 via-purple-700 to-blue-700 bg-clip-text text-transparent">
+          <span className="bg-gradient-to-r from-[var(--accent-strong)] via-[#7b4eb2] to-[var(--info)] bg-clip-text text-transparent">
             追番记录
           </span>
         </Link>
 
         <nav
           aria-label="主导航"
-          className="relative flex items-center gap-1 sm:gap-2"
+          className="relative flex items-center gap-1.5 sm:gap-2"
         >
           <Link
-            className="ui-focus hidden min-h-11 items-center rounded-full px-4 text-sm font-semibold text-gray-700 transition hover:bg-white/75 hover:text-pink-700 sm:inline-flex"
+            className="ui-focus hidden min-h-11 items-center rounded-full px-3.5 text-sm font-semibold text-[var(--ink-muted)] transition hover:bg-[var(--accent-soft)]/70 hover:text-[var(--accent-strong)] sm:inline-flex"
             href="/"
           >
             首页
@@ -61,7 +61,7 @@ export default function SiteHeader() {
           </Suspense>
           <Link
             aria-label="管理后台"
-            className="ui-button ui-button-secondary px-3 sm:px-4"
+            className="ui-button ui-button-secondary min-h-10 px-3 text-xs sm:min-h-10 sm:px-3.5 sm:text-sm"
             href="/admin"
           >
             <svg

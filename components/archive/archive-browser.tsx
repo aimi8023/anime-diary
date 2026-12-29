@@ -1,11 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Anime } from "@/lib/types";
 import {
   DEFAULT_ARCHIVE_FILTERS,
   filterAnimeByWorks,
   getArchiveOptions,
+  groupArchive,
+  groupWorksByOrder,
   parseArchiveFilters,
   serializeArchiveFilters,
 } from "@/lib/archive/filter";
@@ -16,6 +18,7 @@ import type {
 import ActiveFilters from "./active-filters";
 import ArchiveHero from "./archive-hero";
 import AnimeDetailDialog from "./anime-detail-dialog";
+import ArchiveJumpNav from "./archive-jump-nav";
 import ArchiveResults from "./archive-results";
 import ArchiveSearchBar from "./archive-search-bar";
 import { groupIntoWorks, workKey } from "@/lib/archive/works";
@@ -34,6 +37,9 @@ function compareEntrySeason(a: Anime, b: Anime): number {
   );
 }
 
+const INITIAL_VISIBLE_GROUPS = 6;
+const LOAD_MORE_GROUP_STEP = 6;
+
 interface ArchiveBrowserProps {
   records: Anime[];
   initialFilters: ArchiveFilters;
@@ -47,22 +53,92 @@ export default function ArchiveBrowser({
 }: ArchiveBrowserProps) {
   const [filters, setFilters] = useState(initialFilters);
   const [queryDraft, setQueryDraft] = useState(initialFilters.q);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   // 只记住选中 id：筛选结果变化时自动派生记录与相邻关系。
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const options = useMemo(() => getArchiveOptions(records), [records]);
-  // 筛选结果以条目为单位；标记按作品层生效，所以要拿全量 records。
+  // 筛选结果始终基于全量 records 实时计算，不受下方分批展示限制。
   const filteredRecords = useMemo(
     () => filterAnimeByWorks(records, filters),
     [filters, records],
   );
   // 同一批数据的两种显示：单作一条一卡，作品按 series 合并。
-  // 没有 series 的记录自己就是一部作品，因此单作 276 条会得到 239 部作品。
   const works = useMemo(() => groupIntoWorks(filteredRecords), [filteredRecords]);
-  const selectedIndex = filteredRecords.findIndex(
-    (anime) => anime.id === selectedId,
+  const displayGroups = useMemo(
+    () =>
+      filters.scope === "work"
+        ? groupWorksByOrder(works, filters)
+        : groupArchive(filteredRecords, filters),
+    [filteredRecords, filters, works],
   );
-  const selectedAnime =
-    selectedIndex >= 0 ? filteredRecords[selectedIndex] : null;
+
+  // 分批展示数绑定当前筛选键：筛选、视角或排序变化时自动回到首批 6 组。
+  const filterKey = useMemo(
+    () => serializeArchiveFilters(filters).toString(),
+    [filters],
+  );
+  const [expandState, setExpandState] = useState<{
+    key: string;
+    count: number;
+  }>({ key: filterKey, count: INITIAL_VISIBLE_GROUPS });
+  const visibleGroupCount =
+    expandState.key === filterKey ? expandState.count : INITIAL_VISIBLE_GROUPS;
+
+  const handleLoadMoreGroups = useCallback(() => {
+    setExpandState((current) => {
+      const base =
+        current.key === filterKey ? current.count : INITIAL_VISIBLE_GROUPS;
+      return {
+        key: filterKey,
+        count: Math.min(displayGroups.length, base + LOAD_MORE_GROUP_STEP),
+      };
+    });
+  }, [displayGroups.length, filterKey]);
+
+  const handleEnsureGroupVisible = useCallback(
+    (groupKey: string) => {
+      const targetIndex = displayGroups.findIndex(
+        (group) => group.key === groupKey,
+      );
+      if (targetIndex < 0) return;
+      const needed = Math.min(displayGroups.length, targetIndex + 3);
+      setExpandState((current) => {
+        const base =
+          current.key === filterKey ? current.count : INITIAL_VISIBLE_GROUPS;
+        return needed > base ? { key: filterKey, count: needed } : current;
+      });
+    },
+    [displayGroups, filterKey],
+  );
+  // 弹窗上下部切换与当前视图保持一致：单作按条目序列，作品按作品代表条目序列。
+  const navEntries = useMemo(
+    () =>
+      filters.scope === "work"
+        ? displayGroups.flatMap((group) =>
+            group.works.map((work) => work.records[work.records.length - 1]),
+          )
+        : filteredRecords,
+    [displayGroups, filteredRecords, filters.scope],
+  );
+  const selectedAnime = useMemo(
+    () =>
+      selectedId
+        ? filteredRecords.find((anime) => anime.id === selectedId) ??
+          records.find((anime) => anime.id === selectedId) ??
+          null
+        : null,
+    [filteredRecords, records, selectedId],
+  );
+  const selectedIndex = useMemo(() => {
+    if (!selectedAnime) return -1;
+    const exact = navEntries.findIndex((anime) => anime.id === selectedAnime.id);
+    if (exact >= 0) return exact;
+    if (filters.scope === "work") {
+      const targetKey = workKey(selectedAnime);
+      return navEntries.findIndex((anime) => workKey(anime) === targetKey);
+    }
+    return -1;
+  }, [filters.scope, navEntries, selectedAnime]);
   // 同作品的其他条目取自全量记录：即使当前筛选（如年份）只命中其中一季，
   // 作品详情也应当完整。
   const selectedSiblings = useMemo(() => {
@@ -77,17 +153,12 @@ export default function ArchiveBrowser({
 
   const navigateSelection = useCallback(
     (delta: 1 | -1) => {
-      setSelectedId((current) => {
-        const index = filteredRecords.findIndex(
-          (anime) => anime.id === current,
-        );
-        if (index === -1) return current;
-        const next = index + delta;
-        if (next < 0 || next >= filteredRecords.length) return current;
-        return filteredRecords[next].id;
-      });
+      if (selectedIndex === -1) return;
+      const next = selectedIndex + delta;
+      if (next < 0 || next >= navEntries.length) return;
+      setSelectedId(navEntries[next].id);
     },
-    [filteredRecords],
+    [navEntries, selectedIndex],
   );
 
   useEffect(() => {
@@ -155,6 +226,33 @@ export default function ArchiveBrowser({
     return () => window.clearTimeout(timer);
   }, [initialDeepLinkId, records]);
 
+  // 快捷键：首页非输入状态按 "/" 快速聚焦搜索框，搜索框内按 Escape 失焦。
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (selectedId) return;
+      const target = event.target as HTMLElement | null;
+      const isEditable =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        target?.isContentEditable;
+
+      if (event.key === "/" && !isEditable && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+      } else if (
+        event.key === "Escape" &&
+        document.activeElement === searchInputRef.current
+      ) {
+        searchInputRef.current?.blur();
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedId]);
+
   function updateFilters(patch: Partial<ArchiveFilters>) {
     setFilters((current) => ({ ...current, ...patch }));
   }
@@ -193,10 +291,11 @@ export default function ArchiveBrowser({
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:py-16">
+    <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-7 lg:py-8">
       <ArchiveHero stats={stats} />
       <ArchiveSearchBar
         filters={filters}
+        inputRef={searchInputRef}
         onFilterChange={updateFilters}
         onQueryChange={setQueryDraft}
         onToggleMark={toggleMark}
@@ -236,23 +335,70 @@ export default function ArchiveBrowser({
         <section id="archive">
           <ArchiveResults
             filters={filters}
+            groups={displayGroups}
             onClearFilters={clearFilters}
+            onLoadMore={handleLoadMoreGroups}
             onSelect={(anime) => setSelectedId(anime.id)}
             records={filteredRecords}
+            visibleGroupCount={visibleGroupCount}
             works={filters.scope === "work" ? works : []}
+          />
+          <ArchiveJumpNav
+            groupMode={filters.group}
+            groups={displayGroups}
+            onEnsureGroupVisible={handleEnsureGroupVisible}
+            renderedGroupCount={visibleGroupCount}
           />
         </section>
       )}
       <AnimeDetailDialog
         anime={selectedAnime}
         onClose={() => setSelectedId(null)}
+        onFilterFormat={(format) => {
+          setSelectedId(null);
+          setQueryDraft("");
+          setFilters((current) => ({
+            ...DEFAULT_ARCHIVE_FILTERS,
+            direction: current.direction,
+            group: current.group,
+            scope: current.scope,
+            format,
+          }));
+        }}
+        onFilterMark={(mark) => {
+          setSelectedId(null);
+          setQueryDraft("");
+          setFilters((current) => ({
+            ...DEFAULT_ARCHIVE_FILTERS,
+            direction: current.direction,
+            group: current.group,
+            scope: current.scope,
+            marks: [mark],
+          }));
+        }}
+        onFilterSeason={(rawSeason) => {
+          const match = rawSeason.match(/^(\d{4})([春夏秋冬])$/);
+          if (!match) return;
+          setSelectedId(null);
+          setQueryDraft("");
+          setFilters((current) => ({
+            ...DEFAULT_ARCHIVE_FILTERS,
+            direction: current.direction,
+            group: current.group,
+            scope: current.scope,
+            year: match[1],
+            season: match[2] as ArchiveFilters["season"],
+          }));
+        }}
         onNavigate={
-          filteredRecords.length > 1 ? navigateSelection : undefined
+          navEntries.length > 1 && selectedIndex >= 0
+            ? navigateSelection
+            : undefined
         }
         onSelectSibling={(entry) => setSelectedId(entry.id)}
         position={
-          selectedAnime
-            ? { index: selectedIndex, total: filteredRecords.length }
+          selectedAnime && selectedIndex >= 0
+            ? { index: selectedIndex, total: navEntries.length }
             : null
         }
         sharePath={selectedAnime ? `/?anime=${selectedAnime.id}` : null}

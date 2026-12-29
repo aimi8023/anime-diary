@@ -3,6 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import type { AnimeInput } from "@/lib/types";
+import {
+  ARCHIVE_FORMATS,
+  resolveAnimeFormat,
+  type AnimeFormat,
+} from "@/lib/anime/format";
 import { ARCHIVE_MARKS } from "@/lib/anime/marks";
 import { suggestSeries } from "@/lib/anime/series-match";
 import InlineFeedback from "@/components/feedback/inline-feedback";
@@ -55,6 +60,9 @@ export default function AnimeForm({
   const [episodes, setEpisodes] = useState(initial?.episodes ?? 0);
   const [tags, setTags] = useState<string[]>(initial?.tags ?? []);
   const [marks, setMarks] = useState<string[]>(initial?.marks ?? []);
+  const [format, setFormat] = useState<AnimeFormat>(() =>
+    resolveAnimeFormat(initial?.format),
+  );
   const [series, setSeries] = useState(initial?.series ?? "");
   // 猜中的候选被用户忽略后就不再提示，避免每次改动标题都弹回来。
   const [dismissedSuggestions, setDismissedSuggestions] = useState<string[]>([]);
@@ -90,6 +98,7 @@ export default function AnimeForm({
     episodes !== (initial?.episodes ?? 0) ||
     JSON.stringify(tags) !== JSON.stringify(initial?.tags ?? []) ||
     JSON.stringify(marks) !== JSON.stringify(initial?.marks ?? []) ||
+    format !== resolveAnimeFormat(initial?.format) ||
     series.trim() !== (initial?.series ?? "");
 
   const dirtyReportedRef = useRef(false);
@@ -119,6 +128,7 @@ export default function AnimeForm({
         episodes,
         tags,
         marks,
+        format,
         // 「每部番就是一部作品」：没指定作品集时用标题作作品名，
         // 以后同作品的续季/剧场版才能通过标题相似度并进来。
         series: series.trim() || title.trim(),
@@ -197,8 +207,8 @@ export default function AnimeForm({
         />
       </div>
 
-      {/* Year + Season + Episodes */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      {/* Year + Season + Episodes + Format */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
         <div>
           <label
             className="mb-2 block text-sm font-bold text-[var(--ink)]"
@@ -252,6 +262,35 @@ export default function AnimeForm({
             min={0}
             id="anime-form-episodes"
           />
+        </div>
+        <div>
+          <span className="mb-2 block text-sm font-bold text-[var(--ink)]">
+            类型
+          </span>
+          <div
+            aria-label="类型"
+            className="grid min-h-11 grid-cols-2 gap-1 rounded-xl border border-[rgba(91,83,112,0.16)] bg-white/75 p-1"
+            role="group"
+          >
+            {ARCHIVE_FORMATS.map((item) => {
+              const active = format === item.id;
+              return (
+                <button
+                  aria-pressed={active}
+                  className={`rounded-lg text-xs font-bold transition ${
+                    active
+                      ? "bg-[var(--accent-soft)] text-[var(--accent-strong)] shadow-sm"
+                      : "text-[var(--ink-muted)] hover:bg-white"
+                  }`}
+                  key={item.id}
+                  onClick={() => setFormat(item.id)}
+                  type="button"
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 

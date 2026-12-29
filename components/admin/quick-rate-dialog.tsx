@@ -70,7 +70,8 @@ export default function QuickRateDialog({
     setError("");
     const nextMarks = normalizeMarks(marks);
     try {
-      // 当前条目保存评分、感想与标记。
+      // 当前条目保存评分、感想与标记；若归属作品集，服务端会在同一次原子提交里
+      // 自动同步同作品其余条目的标记，只生成一份快照且避免并发冲突。
       const response = await fetch(`/api/anime/${anime.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -82,31 +83,6 @@ export default function QuickRateDialog({
       });
       if (!response.ok) {
         throw new Error(await readApiError(response, "保存失败"));
-      }
-
-      // 标记属于整部作品：其余条目只同步标记，不动它们的评分和感想。
-      const stale = siblings.filter(
-        (item) =>
-          JSON.stringify(normalizeMarks(item.marks ?? [])) !==
-          JSON.stringify(nextMarks),
-      );
-      const synced = await Promise.allSettled(
-        stale.map((item) =>
-          fetch(`/api/anime/${item.id}`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ marks: nextMarks }),
-          }).then(async (res) => {
-            if (!res.ok) throw new Error(await readApiError(res, "保存失败"));
-            return res;
-          }),
-        ),
-      );
-      const failed = synced.filter((result) => result.status === "rejected");
-      if (failed.length > 0) {
-        throw new Error(
-          `本条已保存，但 ${failed.length} 个同作品条目同步标记失败，请重试`,
-        );
       }
 
       onSaved();

@@ -39,25 +39,29 @@ export default function RunningTimer() {
   return (
     <div
       aria-label={`本站已运行 ${time.days} 天 ${time.hours} 小时 ${time.minutes} 分 ${time.seconds} 秒`}
-      className="ui-panel inline-flex items-center gap-1 rounded-full px-3.5 py-2 text-sm"
+      className="inline-flex items-center gap-1 rounded-full border border-[rgba(91,83,112,0.12)] bg-white/75 px-3 py-1.5 text-xs shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]"
       role="timer"
     >
-      <span className="mr-0.5 font-semibold text-[var(--ink-muted)]">
+      <span
+        aria-hidden="true"
+        className="mr-1 h-1.5 w-1.5 rounded-full bg-[var(--accent)] opacity-80"
+      />
+      <span className="mr-0.5 font-medium text-[var(--ink-muted)]">
         已运行
       </span>
-      <span className="font-black tabular-nums text-[var(--accent-strong)]">
+      <span className="font-bold tabular-nums text-[var(--accent-strong)]">
         {time.days}
       </span>
       <span className="text-[10px] text-[var(--ink-subtle)]">天</span>
-      <span className="font-black tabular-nums text-[var(--info)]">
+      <span className="font-bold tabular-nums text-[var(--ink)]">
         {pad(time.hours)}
       </span>
       <span className="text-[10px] text-[var(--ink-subtle)]">时</span>
-      <span className="font-black tabular-nums text-purple-700">
+      <span className="font-bold tabular-nums text-[var(--ink)]">
         {pad(time.minutes)}
       </span>
       <span className="text-[10px] text-[var(--ink-subtle)]">分</span>
-      <span className="font-black tabular-nums text-rose-600">
+      <span className="font-bold tabular-nums text-[var(--info)]">
         {pad(time.seconds)}
       </span>
       <span className="text-[10px] text-[var(--ink-subtle)]">秒</span>
