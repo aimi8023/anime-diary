@@ -1,6 +1,7 @@
 import { nanoid } from "nanoid";
 import { isAnimeFormat } from "@/lib/anime/format";
 import { normalizeMarks } from "@/lib/anime/marks";
+import { isAnimeStatus } from "@/lib/anime/status";
 import type {
   AnimeState,
   BackupReason,
@@ -86,6 +87,8 @@ function normalizeStoredData(data: Anime[]): Anime[] {
           : undefined,
       // format 仅保留有效枚举值，缺失或旧数据留 undefined（展示与筛选默认视为 tv）。
       format: isAnimeFormat(cloned.format) ? cloned.format : undefined,
+      // status 仅保留有效枚举值，缺失或旧数据留 undefined（展示与筛选默认视为 watched）。
+      status: isAnimeStatus(cloned.status) ? cloned.status : undefined,
     };
   });
 }

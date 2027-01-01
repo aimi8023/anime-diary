@@ -1,6 +1,7 @@
 import type { Anime } from "@/lib/types";
 import { isAnimeFormat } from "@/lib/anime/format";
 import { ARCHIVE_MARKS } from "@/lib/anime/marks";
+import { isAnimeStatus } from "@/lib/anime/status";
 import type {
   BackupIssue,
   BackupParseResult,
@@ -156,6 +157,21 @@ function validateAnime(value: unknown, index: number): BackupIssue[] {
         "format 必须是 tv 或 movie",
         index,
         "format",
+      ),
+    );
+  }
+
+  if (
+    value.status !== undefined &&
+    value.status !== null &&
+    !isAnimeStatus(value.status)
+  ) {
+    issues.push(
+      issue(
+        "invalid_status",
+        "status 必须是 watched 或 watching",
+        index,
+        "status",
       ),
     );
   }

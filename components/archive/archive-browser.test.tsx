@@ -470,4 +470,39 @@ describe("ArchiveBrowser filtering", () => {
     expect(await screen.findByText("找到 1 部")).toBeInTheDocument();
     expect(screen.getByText("千与千寻")).toBeInTheDocument();
   });
+
+  it("separates watching anime into the top showcase without mixing into watched archive", async () => {
+    const user = userEvent.setup();
+    const mixed: Anime[] = [
+      { ...records[0], id: "watched-1", title: "已看完经典" },
+      {
+        ...records[1],
+        id: "watching-1",
+        title: "本季在追新番",
+        season: "2027春",
+        rating: 0,
+        status: "watching",
+      },
+    ];
+
+    render(
+      <ArchiveBrowser
+        records={mixed}
+        initialFilters={DEFAULT_ARCHIVE_FILTERS}
+        stats={getArchiveStats(mixed)}
+      />,
+    );
+
+    // 顶部「正在追」展位独立呈现，且下方正式档案只计入已看完 1 部。
+    const showcase = screen.getByRole("region", { name: "正在追" });
+    expect(within(showcase).getByText("本季在追新番")).toBeInTheDocument();
+    expect(within(showcase).getByText("追番中")).toBeInTheDocument();
+    expect(screen.getByText("找到 1 部")).toBeInTheDocument();
+    expect(screen.getByText("已看完经典")).toBeInTheDocument();
+
+    // 搜索正在追的新番同样可以立刻命中。
+    await user.type(screen.getByLabelText("搜索标题或感想"), "本季在追");
+    expect(await screen.findByText("找到 0 部")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "正在追" })).getByText("本季在追新番")).toBeInTheDocument();
+  });
 });

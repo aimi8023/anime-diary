@@ -3,6 +3,7 @@
 import type { Anime } from "@/lib/types";
 import CoverImage from "@/components/cover-image";
 import { resolveAnimeFormat } from "@/lib/anime/format";
+import { isWatchingStatus } from "@/lib/anime/status";
 import { formatSeasonLabel } from "@/lib/season-label";
 import { archiveMarkLabel, toDisplayMarks } from "@/lib/anime/marks";
 import { getMarkTone } from "@/components/archive/visual-tone";
@@ -40,7 +41,9 @@ export default function AnimeList({
 
   return (
     <div className="space-y-3">
-      {animeList.map((anime) => (
+      {animeList.map((anime) => {
+        const isWatching = isWatchingStatus(anime.status);
+        return (
         <div
           key={anime.id}
           className="group flex items-center gap-3 rounded-2xl border border-white/75 bg-white/48 p-2.5 transition-colors hover:bg-white/72 sm:gap-4 sm:p-3"
@@ -69,6 +72,15 @@ export default function AnimeList({
               <span className="font-semibold text-[var(--accent-strong)]">
                 {formatSeasonLabel(anime.season)}
               </span>
+              {isWatching && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-[rgba(46,121,173,0.34)] bg-[var(--info-soft)] px-2 py-0.5 font-bold text-[var(--info)]">
+                  <span
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 rounded-full bg-[var(--info)]"
+                  />
+                  正在追
+                </span>
+              )}
               {resolveAnimeFormat(anime.format) === "movie" && (
                 <span className="rounded-full border border-[rgba(102,80,176,0.3)] bg-[var(--lilac-soft)] px-2 py-0.5 font-bold text-[var(--lilac)]">
                   剧场版
@@ -90,7 +102,11 @@ export default function AnimeList({
                     : "bg-white/60 text-[var(--ink-subtle)]"
                 }`}
               >
-                {anime.rating > 0 ? `★ ${anime.rating}` : "未评分"}
+                {anime.rating > 0
+                  ? `★ ${anime.rating}`
+                  : isWatching
+                    ? "暂未评分"
+                    : "未评分"}
               </span>
               {toDisplayMarks(anime.marks).map((mark) => {
                 const tone = getMarkTone(mark);
@@ -126,14 +142,24 @@ export default function AnimeList({
             {onQuickRate && (
               <button
                 aria-label={
-                  anime.rating === 0
-                    ? `补评分《${anime.title}》`
-                    : `打标记《${anime.title}》`
+                  isWatching
+                    ? `追完了《${anime.title}》`
+                    : anime.rating === 0
+                      ? `补评分《${anime.title}》`
+                      : `打标记《${anime.title}》`
                 }
                 onClick={() => onQuickRate(anime)}
-                className="ui-button ui-button-secondary min-w-11 px-3 text-xs"
+                className={`ui-button min-w-11 px-3 text-xs ${
+                  isWatching
+                    ? "border border-[rgba(46,121,173,0.34)] bg-[var(--info-soft)] text-[var(--info)] hover:bg-white"
+                    : "ui-button-secondary"
+                }`}
               >
-                {anime.rating === 0 ? "补评分" : "打标记"}
+                {isWatching
+                  ? "追完了"
+                  : anime.rating === 0
+                    ? "补评分"
+                    : "打标记"}
               </button>
             )}
             <button
@@ -153,7 +179,8 @@ export default function AnimeList({
             </button>
           </div>
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

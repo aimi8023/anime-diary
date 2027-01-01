@@ -21,6 +21,7 @@ import {
   type AnimeFormat,
 } from "@/lib/anime/format";
 import { ARCHIVE_MARKS } from "@/lib/anime/marks";
+import { isWatchingStatus } from "@/lib/anime/status";
 import { getMarkTone } from "@/components/archive/visual-tone";
 import { readApiError } from "@/lib/http/client";
 
@@ -52,6 +53,7 @@ export default function AdminPage() {
   const [entryMode, setEntryMode] = useState<EntryMode>("bangumi");
   const [prefill, setPrefill] = useState<BangumiPrefill | null>(null);
   const [operationError, setOperationError] = useState("");
+  const [showWatchingOnly, setShowWatchingOnly] = useState(false);
   const [showUnratedOnly, setShowUnratedOnly] = useState(false);
   const [showNoCommentOnly, setShowNoCommentOnly] = useState(false);
   const [filterYear, setFilterYear] = useState("");
@@ -80,8 +82,9 @@ export default function AdminPage() {
     void fetchList();
   }, [fetchList]);
 
-  // 组合筛选：关键词（标题/原名/作品集/感想）+ 未评分 + 无感想 + 年份 + 标记。
+  // 组合筛选：关键词（标题/原名/作品集/感想）+ 正在追 + 未评分 + 无感想 + 年份 + 类型 + 标记。
   const filteredList = animeList.filter((anime) => {
+    if (showWatchingOnly && !isWatchingStatus(anime.status)) return false;
     if (showUnratedOnly && anime.rating !== 0) return false;
     if (showNoCommentOnly && anime.comment.trim().length > 0) return false;
     if (filterYear && !anime.season.startsWith(filterYear)) return false;
@@ -114,12 +117,16 @@ export default function AdminPage() {
         .filter((year): year is string => Boolean(year)),
     ),
   ].sort((a, b) => Number(b) - Number(a));
+  const watchingCount = animeList.filter((anime) =>
+    isWatchingStatus(anime.status),
+  ).length;
   const unratedCount = animeList.filter((anime) => anime.rating === 0).length;
   const noCommentCount = animeList.filter(
     (anime) => anime.comment.trim().length === 0,
   ).length;
   const hasRecordFilters = Boolean(
     searchQuery.trim() ||
+      showWatchingOnly ||
       showUnratedOnly ||
       showNoCommentOnly ||
       filterYear ||
@@ -129,6 +136,7 @@ export default function AdminPage() {
 
   const resetRecordFilters = () => {
     setSearchQuery("");
+    setShowWatchingOnly(false);
     setShowUnratedOnly(false);
     setShowNoCommentOnly(false);
     setFilterYear("");
@@ -410,6 +418,23 @@ export default function AdminPage() {
                 </div>
 
                 <button
+                  aria-pressed={showWatchingOnly}
+                  className={`inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-bold transition ${
+                    showWatchingOnly
+                      ? "border-[rgba(46,121,173,0.42)] bg-[var(--info-soft)] text-[var(--info)] shadow-sm"
+                      : "border-[rgba(91,83,112,0.13)] bg-white/75 text-[var(--ink-muted)] hover:bg-white hover:text-[var(--info)]"
+                  }`}
+                  onClick={() => setShowWatchingOnly((value) => !value)}
+                  type="button"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 rounded-full bg-[var(--info)]"
+                  />
+                  只看正在追{watchingCount > 0 ? ` ${watchingCount}` : ""}
+                </button>
+
+                <button
                   aria-pressed={showUnratedOnly}
                   className={`ui-chip min-h-9 whitespace-nowrap px-3 text-xs font-bold ${
                     showUnratedOnly ? "ui-chip-active" : ""
@@ -607,7 +632,13 @@ export default function AdminPage() {
                   onCreated={fetchList}
                   onGoToUnrated={() => {
                     setSection("records");
+                    setShowWatchingOnly(false);
                     setShowUnratedOnly(true);
+                  }}
+                  onGoToWatching={() => {
+                    setSection("records");
+                    setShowUnratedOnly(false);
+                    setShowWatchingOnly(true);
                   }}
                 />
               ) : entryMode === "bangumi" && !prefill ? (

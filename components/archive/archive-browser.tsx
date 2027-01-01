@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Anime } from "@/lib/types";
 import {
+  countActiveArchiveFilters,
   DEFAULT_ARCHIVE_FILTERS,
   filterAnimeByWorks,
   getArchiveOptions,
@@ -11,6 +12,7 @@ import {
   parseArchiveFilters,
   serializeArchiveFilters,
 } from "@/lib/archive/filter";
+import { isWatchingStatus } from "@/lib/anime/status";
 import type {
   ArchiveFilters,
   ArchiveStats,
@@ -21,6 +23,7 @@ import AnimeDetailDialog from "./anime-detail-dialog";
 import ArchiveJumpNav from "./archive-jump-nav";
 import ArchiveResults from "./archive-results";
 import ArchiveSearchBar from "./archive-search-bar";
+import WatchingShowcase from "./watching-showcase";
 import { groupIntoWorks, workKey } from "@/lib/archive/works";
 
 /** 作品内条目按播出档期从早到晚。 */
@@ -57,10 +60,25 @@ export default function ArchiveBrowser({
   // 只记住选中 id：筛选结果变化时自动派生记录与相邻关系。
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const options = useMemo(() => getArchiveOptions(records), [records]);
-  // 筛选结果始终基于全量 records 实时计算，不受下方分批展示限制。
+  // 正在追与已看完彻底分层：顶部专属展位展示正在追，下方正式归档只展示已看完。
+  const watchingRecords = useMemo(
+    () => records.filter((anime) => isWatchingStatus(anime.status)),
+    [records],
+  );
+  const watchedRecords = useMemo(
+    () => records.filter((anime) => !isWatchingStatus(anime.status)),
+    [records],
+  );
+  const isFiltered = countActiveArchiveFilters(filters) > 0;
+  // 筛选同时作用于正在追和已看完：顶部搜索正在追的新番同样立刻命中。
+  const filteredWatching = useMemo(
+    () => filterAnimeByWorks(watchingRecords, filters),
+    [filters, watchingRecords],
+  );
+  // 正式归档的筛选结果始终基于全量已看完记录实时计算，不受下方分批展示限制。
   const filteredRecords = useMemo(
-    () => filterAnimeByWorks(records, filters),
-    [filters, records],
+    () => filterAnimeByWorks(watchedRecords, filters),
+    [filters, watchedRecords],
   );
   // 同一批数据的两种显示：单作一条一卡，作品按 series 合并。
   const works = useMemo(() => groupIntoWorks(filteredRecords), [filteredRecords]);
@@ -129,16 +147,25 @@ export default function ArchiveBrowser({
         : null,
     [filteredRecords, records, selectedId],
   );
+  const activeNavList = useMemo(
+    () =>
+      selectedAnime && isWatchingStatus(selectedAnime.status)
+        ? filteredWatching
+        : navEntries,
+    [filteredWatching, navEntries, selectedAnime],
+  );
   const selectedIndex = useMemo(() => {
     if (!selectedAnime) return -1;
-    const exact = navEntries.findIndex((anime) => anime.id === selectedAnime.id);
+    const exact = activeNavList.findIndex(
+      (anime) => anime.id === selectedAnime.id,
+    );
     if (exact >= 0) return exact;
-    if (filters.scope === "work") {
+    if (filters.scope === "work" && !isWatchingStatus(selectedAnime.status)) {
       const targetKey = workKey(selectedAnime);
-      return navEntries.findIndex((anime) => workKey(anime) === targetKey);
+      return activeNavList.findIndex((anime) => workKey(anime) === targetKey);
     }
     return -1;
-  }, [filters.scope, navEntries, selectedAnime]);
+  }, [activeNavList, filters.scope, selectedAnime]);
   // 同作品的其他条目取自全量记录：即使当前筛选（如年份）只命中其中一季，
   // 作品详情也应当完整。
   const selectedSiblings = useMemo(() => {
@@ -155,10 +182,10 @@ export default function ArchiveBrowser({
     (delta: 1 | -1) => {
       if (selectedIndex === -1) return;
       const next = selectedIndex + delta;
-      if (next < 0 || next >= navEntries.length) return;
-      setSelectedId(navEntries[next].id);
+      if (next < 0 || next >= activeNavList.length) return;
+      setSelectedId(activeNavList[next].id);
     },
-    [navEntries, selectedIndex],
+    [activeNavList, selectedIndex],
   );
 
   useEffect(() => {
@@ -302,6 +329,11 @@ export default function ArchiveBrowser({
         options={options}
         queryDraft={queryDraft}
       />
+      <WatchingShowcase
+        isFiltered={isFiltered}
+        onSelect={(anime) => setSelectedId(anime.id)}
+        records={filteredWatching}
+      />
       <ActiveFilters
         filters={filters}
         onClear={clearFilters}
@@ -329,6 +361,17 @@ export default function ArchiveBrowser({
           </h2>
           <p className="mt-2 text-sm text-[var(--ink-muted)]">
             添加第一条记录后，属于你的季度回忆会从这里开始。
+          </p>
+        </section>
+      ) : filteredRecords.length === 0 && filteredWatching.length > 0 ? (
+        <section
+          className="ui-panel px-6 py-10 text-center"
+          id="archive"
+        >
+          <p className="text-sm font-bold text-[var(--ink)]">
+            {isFiltered
+              ? "以上为「正在追」中的匹配结果，已看完档案中暂无匹配"
+              : "已看完档案暂无记录，追完上方新番后会自动归档到这里"}
           </p>
         </section>
       ) : (
@@ -391,14 +434,14 @@ export default function ArchiveBrowser({
           }));
         }}
         onNavigate={
-          navEntries.length > 1 && selectedIndex >= 0
+          activeNavList.length > 1 && selectedIndex >= 0
             ? navigateSelection
             : undefined
         }
         onSelectSibling={(entry) => setSelectedId(entry.id)}
         position={
           selectedAnime && selectedIndex >= 0
-            ? { index: selectedIndex, total: navEntries.length }
+            ? { index: selectedIndex, total: activeNavList.length }
             : null
         }
         sharePath={selectedAnime ? `/?anime=${selectedAnime.id}` : null}

@@ -5,6 +5,7 @@ import type { FormEvent } from "react";
 import type { BroadcastSeason } from "@/lib/bangumi/client";
 import { seasonFromAirDate } from "@/lib/bangumi/mapper";
 import type { BangumiSearchResult } from "@/lib/bangumi/types";
+import { ARCHIVE_STATUSES, type AnimeStatus } from "@/lib/anime/status";
 import CoverImage from "@/components/cover-image";
 import InlineFeedback from "@/components/feedback/inline-feedback";
 import { readApiError } from "@/lib/http/client";
@@ -12,6 +13,7 @@ import { readApiError } from "@/lib/http/client";
 interface SeasonBatchAddProps {
   onCreated: () => void;
   onGoToUnrated: () => void;
+  onGoToWatching?: () => void;
 }
 
 interface BatchProgress {
@@ -46,9 +48,11 @@ function currentSeason(): BroadcastSeason {
 export default function SeasonBatchAdd({
   onCreated,
   onGoToUnrated,
+  onGoToWatching,
 }: SeasonBatchAddProps) {
   const [year, setYear] = useState(CURRENT_YEAR);
   const [season, setSeason] = useState<BroadcastSeason>(currentSeason);
+  const [targetStatus, setTargetStatus] = useState<AnimeStatus>("watched");
   const [status, setStatus] = useState<Status>("idle");
   const [candidates, setCandidates] = useState<BangumiSearchResult[]>([]);
   const [page, setPage] = useState(1);
@@ -128,6 +132,7 @@ export default function SeasonBatchAdd({
         tags: [],
         episodes: candidate.episodes,
         ...(candidate.format ? { format: candidate.format } : {}),
+        ...(targetStatus === "watching" ? { status: "watching" } : {}),
         bangumiId: candidate.bangumiId,
         bangumiUrl: candidate.bangumiUrl,
         ...(candidate.airDate ? { airDate: candidate.airDate } : {}),
@@ -338,6 +343,39 @@ export default function SeasonBatchAdd({
           )}
 
           <div className="flex flex-wrap items-center gap-3">
+            <div
+              aria-label="入库状态"
+              className="flex items-center gap-2"
+              role="group"
+            >
+              <span className="text-xs font-bold text-[var(--ink-muted)]">
+                入库状态
+              </span>
+              <div className="flex gap-0.5 rounded-full border border-[rgba(91,83,112,0.14)] bg-white/75 p-0.5">
+                {ARCHIVE_STATUSES.map((item) => {
+                  const active = targetStatus === item.id;
+                  return (
+                    <button
+                      aria-pressed={active}
+                      className={`min-h-8 rounded-full px-3 text-xs font-bold transition ${
+                        active
+                          ? item.id === "watching"
+                            ? "bg-[var(--info-soft)] text-[var(--info)] shadow-sm"
+                            : "bg-[var(--accent-soft)] text-[var(--accent-strong)] shadow-sm"
+                          : "text-[var(--ink-muted)] hover:bg-white"
+                      }`}
+                      disabled={submitting}
+                      key={item.id}
+                      onClick={() => setTargetStatus(item.id)}
+                      type="button"
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <button
               className="ui-button ui-button-primary"
               disabled={selectedIds.size === 0 || submitting}
@@ -372,10 +410,16 @@ export default function SeasonBatchAdd({
           {progress.created > 0 && (
             <button
               className="ui-button ui-button-secondary"
-              onClick={onGoToUnrated}
+              onClick={
+                targetStatus === "watching" && onGoToWatching
+                  ? onGoToWatching
+                  : onGoToUnrated
+              }
               type="button"
             >
-              前往记录补评分
+              {targetStatus === "watching" && onGoToWatching
+                ? "前往查看正在追"
+                : "前往记录补评分"}
             </button>
           )}
         </div>

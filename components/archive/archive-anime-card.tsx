@@ -4,6 +4,7 @@ import type { CSSProperties } from "react";
 import type { Anime } from "@/lib/types";
 import { resolveAnimeFormat } from "@/lib/anime/format";
 import { archiveMarkLabel, toDisplayMarks } from "@/lib/anime/marks";
+import { isWatchingStatus } from "@/lib/anime/status";
 import CoverImage from "@/components/cover-image";
 import { getMarkTone, isGemRating } from "./visual-tone";
 
@@ -32,6 +33,7 @@ export default function ArchiveAnimeCard({
   const hiddenMarkCount = marks.length - visibleMarks.length;
   const gem = isGemRating(anime.rating);
   const isMovie = resolveAnimeFormat(anime.format) === "movie";
+  const isWatching = isWatchingStatus(anime.status);
   const snippet = anime.comment?.trim();
   const enterStyle: CSSProperties | undefined =
     index < 8
@@ -108,14 +110,28 @@ export default function ArchiveAnimeCard({
 
           <span
             className={`absolute right-1.5 top-1.5 rounded-full px-2 py-0.5 text-[11px] font-extrabold tabular-nums shadow-sm ${
-              gem
-                ? "ui-rating-gem"
-                : anime.rating > 0
-                  ? "border border-white/85 bg-[rgba(255,250,236,0.94)] text-[var(--warning)]"
-                  : "border border-white/80 bg-[rgba(255,255,255,0.88)] text-[var(--ink-subtle)]"
+              isWatching && anime.rating === 0
+                ? "inline-flex items-center gap-1 border border-[rgba(46,121,173,0.38)] bg-[rgba(230,244,253,0.95)] text-[var(--info)]"
+                : gem
+                  ? "ui-rating-gem"
+                  : anime.rating > 0
+                    ? "border border-white/85 bg-[rgba(255,250,236,0.94)] text-[var(--warning)]"
+                    : "border border-white/80 bg-[rgba(255,255,255,0.88)] text-[var(--ink-subtle)]"
             }`}
           >
-            {anime.rating > 0 ? `★ ${anime.rating}` : "未评分"}
+            {isWatching && anime.rating === 0 ? (
+              <>
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 rounded-full bg-[var(--info)]"
+                />
+                追番中
+              </>
+            ) : anime.rating > 0 ? (
+              `★ ${anime.rating}`
+            ) : (
+              "未评分"
+            )}
           </span>
 
           {/* 标记移至海报左下角，避免与右上角评分挤占顶部角色构图 */}

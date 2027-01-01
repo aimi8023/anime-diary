@@ -155,6 +155,76 @@ describe("QuickRateDialog", () => {
     );
   });
 
+  it("graduates a watching anime to watched with score, or saves notes while keeping watching", async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ success: true }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const watchingEntry: Anime = {
+      ...unrated,
+      id: "w-1",
+      title: "本季新番",
+      status: "watching",
+    };
+
+    const { unmount } = render(
+      <QuickRateDialog anime={watchingEntry} onClose={vi.fn()} onSaved={onSaved} />,
+    );
+
+    expect(
+      screen.getByRole("dialog", { name: "追完了《本季新番》" }),
+    ).toBeInTheDocument();
+
+    // 默认勾选「标记为已看完」，未打分时不可保存；打分后毕业为 watched。
+    const graduateBtn = screen.getByRole("button", { name: "标记看完并保存" });
+    expect(graduateBtn).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "8 分" }));
+    await user.click(graduateBtn);
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      "/api/anime/w-1",
+      expect.objectContaining({
+        method: "PUT",
+        body: JSON.stringify({
+          rating: 8,
+          comment: "",
+          marks: [],
+          status: "watched",
+        }),
+      }),
+    );
+
+    unmount();
+
+    // 取消勾选「标记为已看完」时，允许 0 分保存随追感想并保持 watching。
+    render(
+      <QuickRateDialog anime={watchingEntry} onClose={vi.fn()} onSaved={onSaved} />,
+    );
+    await user.click(
+      screen.getByRole("checkbox", { name: /标记为已看完/ }),
+    );
+    await user.type(screen.getByLabelText("感想（可选）"), "第三集超神");
+    await user.click(screen.getByRole("button", { name: "保存追番记录" }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(2));
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      "/api/anime/w-1",
+      expect.objectContaining({
+        method: "PUT",
+        body: JSON.stringify({
+          rating: 0,
+          comment: "第三集超神",
+          marks: [],
+          status: "watching",
+        }),
+      }),
+    );
+  });
+
   it("closes on escape", async () => {    const user = userEvent.setup();
     const onClose = vi.fn();
     vi.stubGlobal("fetch", vi.fn());

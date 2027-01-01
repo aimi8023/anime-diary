@@ -1,6 +1,7 @@
 import type { Anime } from "@/lib/types";
 import { isAnimeFormat, resolveAnimeFormat } from "@/lib/anime/format";
 import { normalizeMarks } from "@/lib/anime/marks";
+import { isWatchingStatus } from "@/lib/anime/status";
 import { formatSeasonLabel } from "@/lib/season-label";
 import type { ArchiveWork } from "./works";
 import { workKey, workKeysMatchingMarks } from "./works";
@@ -318,10 +319,14 @@ export function getArchiveOptions(data: Anime[]): ArchiveOptions {  const years 
 }
 
 export function getArchiveStats(data: Anime[]): ArchiveStats {
-  const years = getArchiveOptions(data).years;
+  const watched = data.filter((anime) => !isWatchingStatus(anime.status));
+  const watchingCount = data.length - watched.length;
+  const source = watched.length > 0 ? watched : data;
+  const years = getArchiveOptions(source).years;
   return {
-    total: data.length,
-    seasonCount: new Set(data.map((anime) => anime.season)).size,
+    total: watched.length,
+    watchingCount,
+    seasonCount: new Set(source.map((anime) => anime.season)).size,
     earliestYear: years.length > 0 ? years[years.length - 1] : null,
     latestYear: years[0] ?? null,
   };

@@ -40,6 +40,18 @@ export default function ArchiveHero({ stats }: ArchiveHeroProps) {
               ·
             </span>
             {stats.seasonCount} 个季度
+            {stats.watchingCount > 0 && (
+              <a
+                className="ui-focus ml-1 inline-flex items-center gap-1.5 rounded-full border border-[rgba(46,121,173,0.3)] bg-[var(--info-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--info)] transition hover:bg-white"
+                href="#watching-showcase"
+              >
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 rounded-full bg-[var(--info)]"
+                />
+                正在追 {stats.watchingCount}
+              </a>
+            )}
           </p>
         </div>
       </div>

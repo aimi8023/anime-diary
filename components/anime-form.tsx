@@ -9,6 +9,11 @@ import {
   type AnimeFormat,
 } from "@/lib/anime/format";
 import { ARCHIVE_MARKS } from "@/lib/anime/marks";
+import {
+  ARCHIVE_STATUSES,
+  resolveAnimeStatus,
+  type AnimeStatus,
+} from "@/lib/anime/status";
 import { suggestSeries } from "@/lib/anime/series-match";
 import InlineFeedback from "@/components/feedback/inline-feedback";
 
@@ -63,6 +68,9 @@ export default function AnimeForm({
   const [format, setFormat] = useState<AnimeFormat>(() =>
     resolveAnimeFormat(initial?.format),
   );
+  const [watchStatus, setWatchStatus] = useState<AnimeStatus>(() =>
+    resolveAnimeStatus(initial?.status),
+  );
   const [series, setSeries] = useState(initial?.series ?? "");
   // 猜中的候选被用户忽略后就不再提示，避免每次改动标题都弹回来。
   const [dismissedSuggestions, setDismissedSuggestions] = useState<string[]>([]);
@@ -99,6 +107,7 @@ export default function AnimeForm({
     JSON.stringify(tags) !== JSON.stringify(initial?.tags ?? []) ||
     JSON.stringify(marks) !== JSON.stringify(initial?.marks ?? []) ||
     format !== resolveAnimeFormat(initial?.format) ||
+    watchStatus !== resolveAnimeStatus(initial?.status) ||
     series.trim() !== (initial?.series ?? "");
 
   const dirtyReportedRef = useRef(false);
@@ -129,6 +138,7 @@ export default function AnimeForm({
         tags,
         marks,
         format,
+        status: watchStatus,
         // 「每部番就是一部作品」：没指定作品集时用标题作作品名，
         // 以后同作品的续季/剧场版才能通过标题相似度并进来。
         series: series.trim() || title.trim(),
@@ -327,18 +337,79 @@ export default function AnimeForm({
         )}
       </div>
 
+      {/* Watch Status */}
+      <div>
+        <span className="mb-2 block text-sm font-bold text-[var(--ink)]">
+          观看状态
+        </span>
+        <div className="flex flex-wrap items-center gap-3">
+          <div
+            aria-label="观看状态"
+            className="inline-grid min-h-11 grid-cols-2 gap-1 rounded-xl border border-[rgba(91,83,112,0.16)] bg-white/75 p-1"
+            role="group"
+          >
+            {ARCHIVE_STATUSES.map((item) => {
+              const active = watchStatus === item.id;
+              return (
+                <button
+                  aria-pressed={active}
+                  className={`rounded-lg px-4 text-xs font-bold transition ${
+                    active
+                      ? item.id === "watching"
+                        ? "bg-[var(--info-soft)] text-[var(--info)] shadow-sm"
+                        : "bg-[var(--accent-soft)] text-[var(--accent-strong)] shadow-sm"
+                      : "text-[var(--ink-muted)] hover:bg-white"
+                  }`}
+                  key={item.id}
+                  onClick={() => {
+                    setWatchStatus(item.id);
+                    if (item.id === "watching" && initial?.rating === undefined) {
+                      setRating(0);
+                    } else if (item.id === "watched" && rating === 0) {
+                      setRating(5);
+                    }
+                  }}
+                  type="button"
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-xs text-[var(--ink-subtle)]">
+            {watchStatus === "watching"
+              ? "会展示在首页顶部的「正在追」展位，可暂不评分。"
+              : "归入正式已看完档案墙。"}
+          </p>
+        </div>
+      </div>
+
       {/* Rating Slider */}
       <div>
-        <label
-          className="mb-2 block text-sm font-bold text-[var(--ink)]"
-          htmlFor="anime-form-rating"
-        >
-          评分：<span className="text-base font-black text-[var(--warning)]">{rating.toFixed(1)}</span>
-        </label>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <label
+            className="block text-sm font-bold text-[var(--ink)]"
+            htmlFor="anime-form-rating"
+          >
+            评分：
+            <span className="text-base font-black text-[var(--warning)]">
+              {rating > 0 ? rating.toFixed(1) : "暂未评分"}
+            </span>
+          </label>
+          {watchStatus === "watching" && rating > 0 && (
+            <button
+              className="text-xs font-semibold text-[var(--ink-muted)] underline hover:text-[var(--accent-strong)]"
+              onClick={() => setRating(0)}
+              type="button"
+            >
+              设为暂不评分
+            </button>
+          )}
+        </div>
         <div className="flex items-center gap-3">
           <input
             type="range"
-            min="1"
+            min={watchStatus === "watching" ? "0" : "1"}
             max="10"
             step="0.5"
             value={rating}
@@ -347,7 +418,7 @@ export default function AnimeForm({
             id="anime-form-rating"
           />
           <div className="flex items-center gap-1 text-xs text-[var(--ink-subtle)]">
-            <span>1</span>
+            <span>{watchStatus === "watching" ? "0" : "1"}</span>
             <span>-</span>
             <span>10</span>
           </div>

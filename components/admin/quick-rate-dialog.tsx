@@ -5,6 +5,7 @@ import type { MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import type { Anime } from "@/lib/types";
 import { ARCHIVE_MARKS, normalizeMarks } from "@/lib/anime/marks";
+import { isWatchingStatus } from "@/lib/anime/status";
 import InlineFeedback from "@/components/feedback/inline-feedback";
 import StarRating from "@/components/star-rating";
 import { useFocusTrap } from "@/components/use-focus-trap";
@@ -37,8 +38,12 @@ export default function QuickRateDialog({
         [anime, ...siblings].flatMap((item) => item?.marks ?? []),
       ),
   );
-  // 未评分时这是“补评分”，已评分时主要用于快速补标记与感想。
+  // 未评分时这是“补评分”，已评分时主要用于快速补标记与感想；
+  // 正在追时默认引导“追完了”并毕业为已看完，也可取消勾选仅更新随感/标记。
+  const isWatching = isWatchingStatus(anime?.status);
+  const [markAsWatched, setMarkAsWatched] = useState(true);
   const needsRating = (anime?.rating ?? 0) === 0;
+  const requiresScore = !isWatching || markAsWatched;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -65,21 +70,29 @@ export default function QuickRateDialog({
   }, [isOpen, onClose]);
 
   async function save() {
-    if (!anime || rating <= 0 || saving) return;
+    if (!anime || (requiresScore && rating <= 0) || saving) return;
     setSaving(true);
     setError("");
     const nextMarks = normalizeMarks(marks);
+    const payload = isWatching
+      ? {
+          rating,
+          comment: comment.trim(),
+          marks: nextMarks,
+          status: markAsWatched ? ("watched" as const) : ("watching" as const),
+        }
+      : {
+          rating,
+          comment: comment.trim(),
+          marks: nextMarks,
+        };
     try {
       // 当前条目保存评分、感想与标记；若归属作品集，服务端会在同一次原子提交里
       // 自动同步同作品其余条目的标记，只生成一份快照且避免并发冲突。
       const response = await fetch(`/api/anime/${anime.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          rating,
-          comment: comment.trim(),
-          marks: nextMarks,
-        }),
+        body: JSON.stringify(payload),
       });
       if (!response.ok) {
         throw new Error(await readApiError(response, "保存失败"));
@@ -115,14 +128,19 @@ export default function QuickRateDialog({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="ui-kicker">
-              {needsRating ? "QUICK RATE" : "QUICK MARK"}
+              {isWatching
+                ? "FINISH WATCHING"
+                : needsRating
+                  ? "QUICK RATE"
+                  : "QUICK MARK"}
             </p>
             <h2
               className="mt-1 truncate text-lg font-black text-[var(--ink)]"
               id="quick-rate-title"
               title={anime.title}
             >
-              {needsRating ? "补评分" : "打标记"}《{anime.title}》
+              {isWatching ? "追完了" : needsRating ? "补评分" : "打标记"}《
+              {anime.title}》
             </h2>
           </div>
           <button
@@ -135,6 +153,20 @@ export default function QuickRateDialog({
             <span aria-hidden="true">×</span>
           </button>
         </div>
+
+        {isWatching && (
+          <label className="mt-4 flex cursor-pointer items-center gap-2.5 rounded-2xl border border-[rgba(46,121,173,0.26)] bg-[var(--info-soft)]/75 px-3.5 py-2.5 text-xs font-bold text-[var(--ink)]">
+            <input
+              checked={markAsWatched}
+              className="h-4 w-4 accent-[var(--accent)]"
+              onChange={(event) => setMarkAsWatched(event.target.checked)}
+              type="checkbox"
+            />
+            <span>
+              标记为已看完（保存后从「正在追」归入正式档案）
+            </span>
+          </label>
+        )}
 
         <fieldset className="mt-5">
           <legend className="mb-2 text-xs font-bold text-[var(--ink-muted)]">
@@ -187,7 +219,9 @@ export default function QuickRateDialog({
           />
           {rating === 0 && (
             <p className="mt-2 text-xs text-[var(--ink-subtle)]">
-              点击星星打分（1–10），不打分无法保存。
+              {requiresScore
+                ? "点击星星打分（1–10），不打分无法保存。"
+                : "保持正在追状态时可暂不打分，随时补写随追感想。"}
             </p>
           )}
         </div>
@@ -203,7 +237,11 @@ export default function QuickRateDialog({
             className="ui-field min-h-24 w-full px-3 py-2 text-sm"
             id="quick-rate-comment"
             onChange={(event) => setComment(event.target.value)}
-            placeholder="一句话记录看完的感受"
+            placeholder={
+              isWatching && !markAsWatched
+                ? "写一句随追感受"
+                : "一句话记录看完的感受"
+            }
             value={comment}
           />
         </div>
@@ -224,11 +262,17 @@ export default function QuickRateDialog({
           </button>
           <button
             className="ui-button ui-button-primary"
-            disabled={rating <= 0 || saving}
+            disabled={(requiresScore && rating <= 0) || saving}
             onClick={() => void save()}
             type="button"
           >
-            {saving ? "保存中..." : "保存"}
+            {saving
+              ? "保存中..."
+              : isWatching
+                ? markAsWatched
+                  ? "标记看完并保存"
+                  : "保存追番记录"
+                : "保存"}
           </button>
         </div>
       </div>

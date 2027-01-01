@@ -16,6 +16,7 @@ import {
   archiveMarkLabel,
   toDisplayMarks,
 } from "@/lib/anime/marks";
+import { isWatchingStatus } from "@/lib/anime/status";
 import { formatSeasonLabel } from "@/lib/season-label";
 import { useFocusTrap } from "@/components/use-focus-trap";
 import { getMarkTone, isGemRating } from "./visual-tone";
@@ -156,6 +157,7 @@ export default function AnimeDetailDialog({
   const gem = isGemRating(anime.rating);
   const format = resolveAnimeFormat(anime.format);
   const formatLabel = archiveFormatLabel(format);
+  const isWatching = isWatchingStatus(anime.status);
   // 同作品条目固定按播出时间线排列，切换不同季时卡片位置保持稳定。
   const seriesEntries =
     siblings.length > 0
@@ -343,6 +345,15 @@ export default function AnimeDetailDialog({
                       {formatLabel}
                     </span>
                   )}
+                  {isWatching && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[rgba(46,121,173,0.34)] bg-[var(--info-soft)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--info)]">
+                      <span
+                        aria-hidden="true"
+                        className="h-1.5 w-1.5 rounded-full bg-[var(--info)]"
+                      />
+                      正在追
+                    </span>
+                  )}
                 </div>
                 <h2
                   className="mt-2.5 text-2xl font-extrabold tracking-[-0.025em] text-[var(--ink)] sm:text-3xl"
@@ -360,34 +371,44 @@ export default function AnimeDetailDialog({
               <dl className="grid grid-cols-2 gap-2.5 text-sm sm:grid-cols-4">
                 <div
                   className={`rounded-2xl border p-3 ${
-                    gem
-                      ? "ui-rating-gem"
-                      : anime.rating > 0
-                        ? "border-amber-200/70 bg-[var(--warning-soft)]"
-                        : "border-white/85 bg-white/76"
+                    isWatching && anime.rating === 0
+                      ? "border-[rgba(46,121,173,0.28)] bg-[var(--info-soft)]"
+                      : gem
+                        ? "ui-rating-gem"
+                        : anime.rating > 0
+                          ? "border-amber-200/70 bg-[var(--warning-soft)]"
+                          : "border-white/85 bg-white/76"
                   }`}
                 >
                   <dt
                     className={`text-[11px] font-semibold ${
-                      gem
-                        ? "text-[var(--gold-ink)]/80"
-                        : anime.rating > 0
-                          ? "text-[var(--warning)]/85"
-                          : "text-[var(--ink-subtle)]"
+                      isWatching && anime.rating === 0
+                        ? "text-[var(--info)]/85"
+                        : gem
+                          ? "text-[var(--gold-ink)]/80"
+                          : anime.rating > 0
+                            ? "text-[var(--warning)]/85"
+                            : "text-[var(--ink-subtle)]"
                     }`}
                   >
                     评分
                   </dt>
                   <dd
                     className={`mt-1 text-base font-extrabold tabular-nums ${
-                      gem
-                        ? "text-[var(--gold-ink)]"
-                        : anime.rating > 0
-                          ? "text-[var(--warning)]"
-                          : "text-[var(--ink-muted)]"
+                      isWatching && anime.rating === 0
+                        ? "text-[var(--info)]"
+                        : gem
+                          ? "text-[var(--gold-ink)]"
+                          : anime.rating > 0
+                            ? "text-[var(--warning)]"
+                            : "text-[var(--ink-muted)]"
                     }`}
                   >
-                    {anime.rating > 0 ? `★ ${anime.rating}` : "未评分"}
+                    {anime.rating > 0
+                      ? `★ ${anime.rating}`
+                      : isWatching
+                        ? "追番中"
+                        : "未评分"}
                   </dd>
                 </div>
                 {onFilterSeason && /^\d{4}[春夏秋冬]$/.test(anime.season) ? (

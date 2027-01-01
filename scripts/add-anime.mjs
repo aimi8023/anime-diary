@@ -100,6 +100,9 @@ for (const pick of picks) {
     series: series || title,
     marks: normalizeMarks(pick.marks ?? []),
     format: pick.format || (s.platform === "剧场版" ? "movie" : "tv"),
+    ...(pick.status === "watching" || pick.status === "watched"
+      ? { status: pick.status }
+      : {}),
     bangumiId: bgmId,
     bangumiUrl: `https://bgm.tv/subject/${bgmId}`,
     originalTitle: (s.name || "").trim(),

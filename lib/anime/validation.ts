@@ -1,6 +1,7 @@
 import type { AnimeInput } from "@/lib/types";
 import { ARCHIVE_FORMATS, isAnimeFormat } from "./format";
 import { ARCHIVE_MARKS, normalizeMarks } from "./marks";
+import { ARCHIVE_STATUSES, isAnimeStatus } from "./status";
 
 export interface InputIssue {
   path: string;
@@ -21,6 +22,7 @@ const supportedFields = [
   "tags",
   "marks",
   "format",
+  "status",
   "series",
   "bangumiId",
   "bangumiUrl",
@@ -284,6 +286,20 @@ function validateInput(
       });
     } else {
       data.format = raw;
+    }
+  }
+
+  if (hasOwn(value, "status")) {
+    const raw = value.status;
+    if (raw === undefined || raw === null || raw === "") {
+      data.status = undefined;
+    } else if (!isAnimeStatus(raw)) {
+      issues.push({
+        path: "status",
+        message: `状态只能是：${ARCHIVE_STATUSES.map((s) => s.id).join("、")}`,
+      });
+    } else {
+      data.status = raw;
     }
   }
 

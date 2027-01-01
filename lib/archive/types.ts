@@ -39,6 +39,7 @@ export interface ArchiveCardGroup {
 
 export interface ArchiveStats {
   total: number;
+  watchingCount: number;
   seasonCount: number;
   earliestYear: string | null;
   latestYear: string | null;

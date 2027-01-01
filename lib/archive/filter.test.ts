@@ -512,6 +512,20 @@ describe("archive filtering and grouping", () => {
     });
     expect(getArchiveStats(records)).toEqual({
       total: 4,
+      watchingCount: 0,
+      seasonCount: 3,
+      earliestYear: "2024",
+      latestYear: "2025",
+    });
+
+    expect(
+      getArchiveStats([
+        ...records,
+        { ...records[0], id: "w-1", status: "watching", season: "2027春" },
+      ]),
+    ).toEqual({
+      total: 4,
+      watchingCount: 1,
       seasonCount: 3,
       earliestYear: "2024",
       latestYear: "2025",
@@ -522,6 +536,7 @@ describe("archive filtering and grouping", () => {
     expect(getArchiveOptions([])).toEqual({ years: [] });
     expect(getArchiveStats([])).toEqual({
       total: 0,
+      watchingCount: 0,
       seasonCount: 0,
       earliestYear: null,
       latestYear: null,
