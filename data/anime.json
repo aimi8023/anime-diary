@@ -1,5 +1,89 @@
 [
   {
+    "id": "SMn4CsqLDbAl",
+    "title": "和没有信徒的女神大人一起攻略异世界",
+    "season": "2026冬",
+    "cover": "https://img.zhanghome.qzz.io/covers/bgm-621073-957168d7.jpg",
+    "rating": 8.5,
+    "comment": "还不错，为什么女神不是正宫啊",
+    "episodes": 12,
+    "tags": [
+      "TV",
+      "异世界",
+      "穿越"
+    ],
+    "marks": [],
+    "format": "tv",
+    "series": "和没有信徒的女神大人一起攻略异世界",
+    "bangumiId": 621073,
+    "bangumiUrl": "https://bgm.tv/subject/621073",
+    "originalTitle": "信者ゼロの女神サマと始める異世界攻略",
+    "airDate": "2026-10-11",
+    "createdAt": "2027-01-01T10:30:10.461Z"
+  },
+  {
+    "id": "f-S5dqf4uXRX",
+    "title": "你好，我是受心上人所托来做恋爱药的魔女。",
+    "season": "2026冬",
+    "cover": "https://img.zhanghome.qzz.io/covers/bgm-624923-b2cf5f96.jpg",
+    "rating": 9,
+    "comment": "甜甜的恋爱，好看",
+    "episodes": 12,
+    "tags": [
+      "恋爱"
+    ],
+    "marks": [],
+    "format": "tv",
+    "series": "你好，我是受心上人所托来做恋爱药的魔女。",
+    "bangumiId": 624923,
+    "bangumiUrl": "https://bgm.tv/subject/624923",
+    "originalTitle": "どうも、好きな人に惚れ薬を依頼された魔女です。",
+    "airDate": "2026-10-05",
+    "createdAt": "2026-12-31T10:40:04.517Z"
+  },
+  {
+    "id": "rDHBi9MxcYDz",
+    "title": "冰之城墙 第二季",
+    "season": "2026冬",
+    "cover": "https://img.zhanghome.qzz.io/covers/bgm-665390-69db74cf.jpg",
+    "rating": 8.5,
+    "comment": "感情很细腻的番，的确不错",
+    "episodes": 13,
+    "tags": [],
+    "marks": [],
+    "format": "tv",
+    "bangumiId": 665390,
+    "bangumiUrl": "https://bgm.tv/subject/665390",
+    "originalTitle": "氷の城壁 第2期",
+    "airDate": "2026-10-01",
+    "createdAt": "2026-12-30T11:54:19.497Z",
+    "series": "冰之城墙"
+  },
+  {
+    "id": "nCNFQHvIgWQW",
+    "title": "学生会也有洞！",
+    "season": "2026冬",
+    "cover": "https://img.zhanghome.qzz.io/covers/bgm-554779-8ef76db8.jpg",
+    "rating": 9,
+    "comment": "会长可爱，作画独特且出色啊；很不错的番",
+    "episodes": 12,
+    "tags": [
+      "TV",
+      "校园",
+      "喜剧"
+    ],
+    "marks": [
+      "sequel"
+    ],
+    "format": "tv",
+    "series": "学生会也有洞！",
+    "bangumiId": 554779,
+    "bangumiUrl": "https://bgm.tv/subject/554779",
+    "originalTitle": "生徒会にも穴はある！",
+    "airDate": "2026-10-03",
+    "createdAt": "2026-12-29T11:27:21.348Z"
+  },
+  {
     "id": "jwu1puuKKEJL",
     "title": "至高之力",
     "season": "2026冬",
@@ -6900,7 +6984,6 @@
     "season": "2023秋",
     "cover": "https://img.zhanghome.qzz.io/covers/bgm-428735-0262a773.jpg",
     "rating": 10,
-    "status": "在看",
     "comment": "最爱之一！！！",
     "episodes": 13,
     "createdAt": "2026-06-05T15:32:56.081Z",
@@ -6919,7 +7002,6 @@
     "season": "2024秋",
     "cover": "https://img.zhanghome.qzz.io/covers/bgm-467461-c2ed8a42.jpg",
     "rating": 8.5,
-    "status": "在看",
     "comment": "作画炸裂，剧情脑洞大开，十月最强战斗番。",
     "episodes": 12,
     "createdAt": "2024-10-10T00:00:00.000Z",
@@ -6938,7 +7020,6 @@
     "season": "2024秋",
     "cover": "https://img.zhanghome.qzz.io/covers/bgm-443428-49d7fc58.jpg",
     "rating": 8.5,
-    "status": "看完",
     "comment": "舞台剧篇比第一季更有深度，制作依旧精良。",
     "episodes": 13,
     "createdAt": "2024-10-06T00:00:00.000Z",
@@ -6957,7 +7038,6 @@
     "season": "2024夏",
     "cover": "https://img.zhanghome.qzz.io/covers/bgm-464376-6ba2f46f.jpg",
     "rating": 9,
-    "status": "看完",
     "comment": "近几年难得一见的校园日常青春的番剧，有春物的味道",
     "episodes": 12,
     "createdAt": "2024-09-28T00:00:00.000Z",
@@ -6980,7 +7060,6 @@
     "season": "2024春",
     "cover": "https://img.zhanghome.qzz.io/covers/bgm-395378-a21970e7.jpg",
     "rating": 9,
-    "status": "看完",
     "comment": "地下城的美食之旅，原作的漫画实在顶级，剧情在线。1月仅次芙莉莲。",
     "episodes": 24,
     "createdAt": "2024-06-13T00:00:00.000Z",
@@ -6999,7 +7078,6 @@
     "season": "2023冬",
     "cover": "https://img.zhanghome.qzz.io/covers/bgm-420628-d4385be0.jpg",
     "rating": 9.5,
-    "status": "看完",
     "comment": "猫猫太可爱了！宫廷推理+中药知识，节奏极佳。",
     "episodes": 24,
     "createdAt": "2024-03-24T00:00:00.000Z",
@@ -7024,7 +7102,6 @@
     "season": "2026春",
     "cover": "https://img.zhanghome.qzz.io/covers/bgm-515759-36e28fe5.jpg",
     "rating": 9,
-    "status": "看完",
     "comment": "第二季有些平淡了，不过制作依旧在线",
     "episodes": 10,
     "createdAt": "2024-03-22T00:00:00.000Z",
@@ -7039,5 +7116,26 @@
     "marks": [],
     "series": "葬送的芙莉莲",
     "format": "tv"
+  },
+  {
+    "id": "vKX2SEP5qP2s",
+    "title": "魂环",
+    "season": "2027春",
+    "cover": "https://img.zhanghome.qzz.io/covers/bgm-718694-44905f3c.jpg",
+    "rating": 0,
+    "comment": "",
+    "episodes": 18,
+    "tags": [
+      "轮回"
+    ],
+    "marks": [],
+    "format": "tv",
+    "status": "watching",
+    "series": "魂环",
+    "bangumiId": 718694,
+    "bangumiUrl": "https://bgm.tv/subject/718694",
+    "originalTitle": "スピリットサークル",
+    "airDate": "2026-12-27",
+    "createdAt": "2027-01-01T14:58:26.859Z"
   }
 ]
